@@ -1,0 +1,160 @@
+package com.cuotify.dominio;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.EnumSet;
+import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class CondicionesTest {
+
+    private static final Comercio CARREFOUR = new Comercio("carrefour", "Carrefour", "Supermercado");
+    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO);
+
+    /** Miércoles 9 de diciembre de 2026. */
+    private static final LocalDate MIERCOLES = LocalDate.of(2026, 12, 9);
+
+    /** Condiciones de Naranja X en Carrefour, vigentes todo diciembre de 2026. */
+    private static Condiciones deDiciembre(Set<DayOfWeek> dias) {
+        return new Condiciones("carrefour", "naranja-x", dias,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+    }
+
+    private static Compra compraEl(LocalDate fecha) {
+        return new Compra(CARREFOUR, new BigDecimal("10000"), fecha);
+    }
+
+    @Nested
+    @DisplayName("reglas de aplicabilidad")
+    class ReglasDeAplicabilidad {
+
+        @Test
+        @DisplayName("aplica cuando coinciden comercio, medio, día y vigencia")
+        void aplicaCuandoTodoCoincide() {
+            Condiciones losMiercoles = deDiciembre(EnumSet.of(DayOfWeek.WEDNESDAY));
+
+            assertTrue(losMiercoles.aplicaA(compraEl(MIERCOLES), NARANJA));
+        }
+
+        @Test
+        @DisplayName("no aplica en un día de semana distinto")
+        void noAplicaOtroDiaDeSemana() {
+            Condiciones losMiercoles = deDiciembre(EnumSet.of(DayOfWeek.WEDNESDAY));
+
+            assertFalse(losMiercoles.aplicaA(compraEl(MIERCOLES.plusDays(1)), NARANJA));
+        }
+
+        @ParameterizedTest(name = "aplica el {0}")
+        @EnumSource(DayOfWeek.class)
+        @DisplayName("sin días declarados aplica todos los días")
+        void sinDiasAplicaSiempre(DayOfWeek dia) {
+            LocalDate fecha = MIERCOLES.with(TemporalAdjusters.nextOrSame(dia));
+
+            assertTrue(deDiciembre(null).aplicaA(compraEl(fecha), NARANJA));
+        }
+
+        @Test
+        @DisplayName("un set de días vacío equivale a todos los días")
+        void setVacioEsTodosLosDias() {
+            assertEquals(EnumSet.allOf(DayOfWeek.class), deDiciembre(Set.of()).diasAplicables());
+        }
+
+        @Test
+        @DisplayName("no aplica antes del inicio de vigencia")
+        void noAplicaAntesDeLaVigencia() {
+            assertFalse(deDiciembre(null).aplicaA(compraEl(LocalDate.of(2026, 11, 30)), NARANJA));
+        }
+
+        @Test
+        @DisplayName("no aplica después del fin de vigencia")
+        void noAplicaDespuesDeLaVigencia() {
+            assertFalse(deDiciembre(null).aplicaA(compraEl(LocalDate.of(2027, 1, 1)), NARANJA));
+        }
+
+        @Test
+        @DisplayName("aplica en los bordes de la vigencia, inclusive")
+        void aplicaEnLosBordesDeLaVigencia() {
+            Condiciones condiciones = deDiciembre(null);
+
+            assertTrue(condiciones.aplicaA(compraEl(LocalDate.of(2026, 12, 1)), NARANJA));
+            assertTrue(condiciones.aplicaA(compraEl(LocalDate.of(2026, 12, 31)), NARANJA));
+        }
+
+        @Test
+        @DisplayName("aplica en una vigencia de un solo día")
+        void aplicaEnVigenciaDeUnDia() {
+            Condiciones soloElMiercoles = new Condiciones("carrefour", "naranja-x", null, MIERCOLES, MIERCOLES);
+
+            assertTrue(soloElMiercoles.aplicaA(compraEl(MIERCOLES), NARANJA));
+        }
+
+        @Test
+        @DisplayName("no aplica con otro medio de pago")
+        void noAplicaConOtroMedio() {
+            MedioDePago otro = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL);
+
+            assertFalse(deDiciembre(null).aplicaA(compraEl(MIERCOLES), otro));
+        }
+
+        @Test
+        @DisplayName("no aplica en otro comercio")
+        void noAplicaEnOtroComercio() {
+            Comercio otro = new Comercio("cordiez", "Cordiez", "Supermercado");
+
+            assertFalse(deDiciembre(null).aplicaA(new Compra(otro, new BigDecimal("10000"), MIERCOLES), NARANJA));
+        }
+    }
+
+    @Nested
+    @DisplayName("validaciones e inmutabilidad")
+    class Validaciones {
+
+        @Test
+        @DisplayName("rechaza una vigencia invertida")
+        void rechazaVigenciaInvertida() {
+            assertThrows(IllegalArgumentException.class, () -> new Condiciones(
+                    "carrefour", "naranja-x", null, LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1)));
+        }
+
+        @Test
+        @DisplayName("rechaza ids y fechas null")
+        void rechazaNulls() {
+            LocalDate hoy = MIERCOLES;
+            assertThrows(NullPointerException.class, () -> new Condiciones(null, "naranja-x", null, hoy, hoy));
+            assertThrows(NullPointerException.class, () -> new Condiciones("carrefour", null, null, hoy, hoy));
+            assertThrows(NullPointerException.class, () -> new Condiciones("carrefour", "naranja-x", null, null, hoy));
+            assertThrows(NullPointerException.class, () -> new Condiciones("carrefour", "naranja-x", null, hoy, null));
+        }
+
+        @Test
+        @DisplayName("el set de días que devuelve es inmutable")
+        void elSetDeDiasEsInmutable() {
+            Condiciones losMiercoles = deDiciembre(EnumSet.of(DayOfWeek.WEDNESDAY));
+
+            assertThrows(UnsupportedOperationException.class,
+                    () -> losMiercoles.diasAplicables().add(DayOfWeek.FRIDAY));
+        }
+
+        @Test
+        @DisplayName("modificar el set original no cambia las condiciones")
+        void copiaDefensivaDelSetDeDias() {
+            Set<DayOfWeek> dias = EnumSet.of(DayOfWeek.WEDNESDAY);
+            Condiciones losMiercoles = deDiciembre(dias);
+
+            dias.add(DayOfWeek.FRIDAY);
+
+            assertEquals(EnumSet.of(DayOfWeek.WEDNESDAY), losMiercoles.diasAplicables());
+        }
+    }
+}
