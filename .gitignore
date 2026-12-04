@@ -1,0 +1,17 @@
+# Build
+target/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Secretos y configuración local
+.env
+.claude/
+CLAUDE.md
+
+# Sistema operativo
+Thumbs.db
+desktop.ini
+.DS_Store
