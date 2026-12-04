@@ -1,5 +1,7 @@
 # Cuotify
 
+[![CI](https://github.com/milicarrio/cuotify/actions/workflows/ci.yml/badge.svg)](https://github.com/milicarrio/cuotify/actions/workflows/ci.yml)
+
 Comparador de beneficios de tarjetas y billeteras virtuales para Córdoba, Argentina.
 
 Responde una pregunta concreta: **dada una compra en un comercio, ¿con cuál de mis
@@ -31,10 +33,12 @@ Todavía no tiene una interfaz para usarlo (API o línea de comandos): ver
 
 ## Cómo correrlo
 
-Requisitos: Java 21 o superior y Maven 3.9 o superior.
+Requisito: Java 21 o superior. No hace falta instalar Maven: el proyecto trae el
+Maven Wrapper, que descarga la versión correcta la primera vez.
 
 ```sh
-mvn test
+./mvnw test        # Linux / macOS
+.\mvnw.cmd test    # Windows
 ```
 
 ## Diseño
