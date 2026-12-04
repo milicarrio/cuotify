@@ -1,0 +1,267 @@
+package com.cuotify.infraestructura;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.cuotify.dominio.Beneficio;
+import com.cuotify.dominio.BeneficioCuotas;
+import com.cuotify.dominio.BeneficioDescuento;
+import java.io.IOException;
+import java.io.StringReader;
+import java.math.BigDecimal;
+import java.net.URISyntaxException;
+import java.nio.file.Path;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.EnumSet;
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class LectorCsvBeneficiosTest {
+
+    private static final String ENCABEZADO = LectorCsvBeneficios.ENCABEZADO;
+
+    private final LectorCsvBeneficios lector = new LectorCsvBeneficios();
+
+    private List<Beneficio> leer(String... lineas) throws IOException {
+        return lector.leer(new StringReader(String.join("\n", lineas)));
+    }
+
+    /** Lee esperando que falle, y devuelve los errores informados. */
+    private List<String> erroresAlLeer(String... lineas) {
+        return assertThrows(ArchivoDeBeneficiosInvalidoException.class, () -> leer(lineas)).errores();
+    }
+
+    @Nested
+    @DisplayName("líneas válidas")
+    class LineasValidas {
+
+        @Test
+        @DisplayName("lee un descuento con tope y días")
+        void leeDescuentoConTopeYDias() throws IOException {
+            List<Beneficio> beneficios = leer(ENCABEZADO,
+                    "DESCUENTO,carrefour,naranja-x,30,6000,,MIE|VIE,01/12/2026,31/12/2026");
+
+            BeneficioDescuento descuento = assertInstanceOf(BeneficioDescuento.class, beneficios.get(0));
+            assertEquals("carrefour", descuento.condiciones().comercioId());
+            assertEquals("naranja-x", descuento.condiciones().medioDePagoId());
+            assertEquals(new BigDecimal("30"), descuento.porcentajeDescuento());
+            assertEquals(new BigDecimal("6000.00"), descuento.topeReintegro());
+            assertEquals(EnumSet.of(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), descuento.condiciones().diasAplicables());
+            assertEquals(LocalDate.of(2026, 12, 1), descuento.condiciones().vigenciaDesde());
+            assertEquals(LocalDate.of(2026, 12, 31), descuento.condiciones().vigenciaHasta());
+        }
+
+        @Test
+        @DisplayName("un descuento sin tope ni días queda sin tope y para todos los días")
+        void leeDescuentoSinTopeNiDias() throws IOException {
+            List<Beneficio> beneficios = leer(ENCABEZADO,
+                    "DESCUENTO,carrefour,mercado-pago,15,,,,01/12/2026,31/12/2026");
+
+            BeneficioDescuento descuento = assertInstanceOf(BeneficioDescuento.class, beneficios.get(0));
+            assertNull(descuento.topeReintegro());
+            assertEquals(EnumSet.allOf(DayOfWeek.class), descuento.condiciones().diasAplicables());
+        }
+
+        @Test
+        @DisplayName("lee cuotas sin interés")
+        void leeCuotas() throws IOException {
+            List<Beneficio> beneficios = leer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,6,,01/12/2026,31/12/2026");
+
+            BeneficioCuotas cuotas = assertInstanceOf(BeneficioCuotas.class, beneficios.get(0));
+            assertEquals(6, cuotas.cantidadCuotas());
+        }
+
+        @Test
+        @DisplayName("tolera espacios alrededor de los campos")
+        void toleraEspacios() throws IOException {
+            List<Beneficio> beneficios = leer(ENCABEZADO,
+                    "DESCUENTO , carrefour , naranja-x , 30 , , , MIE | VIE , 01/12/2026 , 31/12/2026");
+
+            assertEquals(1, beneficios.size());
+        }
+
+        @Test
+        @DisplayName("ignora líneas en blanco y comentarios, antes y después del encabezado")
+        void ignoraBlancosYComentarios() throws IOException {
+            List<Beneficio> beneficios = leer(
+                    "# datos de prueba",
+                    "",
+                    ENCABEZADO,
+                    "# un comentario en el medio",
+                    "CUOTAS,carrefour,naranja-x,,,6,,01/12/2026,31/12/2026",
+                    "   ",
+                    "");
+
+            assertEquals(1, beneficios.size());
+        }
+
+        @Test
+        @DisplayName("quita la marca BOM que agrega Excel al principio")
+        void quitaElBom() throws IOException {
+            List<Beneficio> beneficios = leer('﻿' + ENCABEZADO,
+                    "CUOTAS,carrefour,naranja-x,,,6,,01/12/2026,31/12/2026");
+
+            assertEquals(1, beneficios.size());
+        }
+
+        @Test
+        @DisplayName("un archivo con solo el encabezado da una lista vacía")
+        void soloEncabezado() throws IOException {
+            assertTrue(leer(ENCABEZADO).isEmpty());
+        }
+
+        @Test
+        @DisplayName("el archivo de ejemplo del proyecto se lee sin errores")
+        void archivoDeEjemplo() throws IOException, URISyntaxException {
+            Path ejemplo = Path.of(getClass().getResource("/beneficios-ejemplo.csv").toURI());
+
+            List<Beneficio> beneficios = lector.leer(ejemplo);
+
+            assertEquals(5, beneficios.size());
+        }
+    }
+
+    @Nested
+    @DisplayName("fechas")
+    class Fechas {
+
+        @ParameterizedTest(name = "rechaza \"{0}\"")
+        @ValueSource(strings = {"2026-12-01", "01-12-2026", "1/12/2026", "01/1/2026", "31/02/2026", "32/12/2026", "01/13/2026"})
+        @DisplayName("solo acepta dd/mm/aaaa con fechas que existen")
+        void rechazaFechasInvalidas(String fecha) {
+            List<String> errores = erroresAlLeer(ENCABEZADO,
+                    "CUOTAS,carrefour,naranja-x,,,6,," + fecha + ",31/12/2026");
+
+            assertEquals(List.of("línea 2: fecha desde \"" + fecha + "\" inválida, se espera dd/mm/aaaa"), errores);
+        }
+
+        @Test
+        @DisplayName("acepta el 29 de febrero en un año bisiesto")
+        void aceptaBisiesto() throws IOException {
+            assertEquals(1, leer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,6,,29/02/2028,01/03/2028").size());
+        }
+    }
+
+    @Nested
+    @DisplayName("líneas con errores")
+    class LineasConErrores {
+
+        @Test
+        @DisplayName("informa todos los errores juntos, con el número de línea del archivo, y no carga nada")
+        void informaTodosLosErrores() {
+            List<String> errores = erroresAlLeer(
+                    "# comentario: cuenta como línea 1",
+                    ENCABEZADO,
+                    "DESCUENTO,carrefour,naranja-x,130,,,,01/12/2026,31/12/2026",
+                    "CUOTAS,carrefour,naranja-x,,,6,,01/12/2026,31/12/2026",
+                    "CUOTA,carrefour,naranja-x,,,6,,01/12/2026,31/12/2026",
+                    "DESCUENTO,carrefour,naranja-x,10,,,MIERCOLES,01/12/2026,31/12/2026");
+
+            assertEquals(List.of(
+                    "línea 3: el porcentaje de descuento debe estar entre 0 y 100",
+                    "línea 5: tipo \"CUOTA\" desconocido, se espera DESCUENTO o CUOTAS",
+                    "línea 6: día \"MIERCOLES\" desconocido, se espera LUN, MAR, MIE, JUE, VIE, SAB o DOM"),
+                    errores);
+        }
+
+        @Test
+        @DisplayName("detecta columnas de más o de menos, y sugiere la causa típica")
+        void cantidadDeColumnas() {
+            // "12,5" con coma decimal agrega una columna
+            List<String> errores = erroresAlLeer(ENCABEZADO,
+                    "DESCUENTO,carrefour,naranja-x,12,5,,,,01/12/2026,31/12/2026");
+
+            assertEquals(1, errores.size());
+            assertTrue(errores.get(0).startsWith("línea 2: se esperan 9 columnas y hay 10"));
+        }
+
+        @Test
+        @DisplayName("un descuento no puede traer cuotas")
+        void descuentoConCuotas() {
+            assertEquals(List.of("línea 2: cuotas tiene que quedar vacía en un beneficio DESCUENTO"),
+                    erroresAlLeer(ENCABEZADO, "DESCUENTO,carrefour,naranja-x,10,,6,,01/12/2026,31/12/2026"));
+        }
+
+        @Test
+        @DisplayName("unas cuotas no pueden traer porcentaje ni tope")
+        void cuotasConPorcentaje() {
+            assertEquals(List.of("línea 2: porcentaje tiene que quedar vacía en un beneficio CUOTAS"),
+                    erroresAlLeer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,10,,6,,01/12/2026,31/12/2026"));
+            assertEquals(List.of("línea 2: tope tiene que quedar vacía en un beneficio CUOTAS"),
+                    erroresAlLeer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,500,6,,01/12/2026,31/12/2026"));
+        }
+
+        @Test
+        @DisplayName("informa campos obligatorios que faltan")
+        void camposObligatorios() {
+            assertEquals(List.of("línea 2: falta comercio_id"),
+                    erroresAlLeer(ENCABEZADO, "CUOTAS,,naranja-x,,,6,,01/12/2026,31/12/2026"));
+            assertEquals(List.of("línea 2: falta porcentaje"),
+                    erroresAlLeer(ENCABEZADO, "DESCUENTO,carrefour,naranja-x,,,,,01/12/2026,31/12/2026"));
+            assertEquals(List.of("línea 2: falta cuotas"),
+                    erroresAlLeer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,,,01/12/2026,31/12/2026"));
+        }
+
+        @Test
+        @DisplayName("informa números mal escritos")
+        void numerosInvalidos() {
+            assertEquals(List.of("línea 2: porcentaje \"diez\" no es un número"),
+                    erroresAlLeer(ENCABEZADO, "DESCUENTO,carrefour,naranja-x,diez,,,,01/12/2026,31/12/2026"));
+            assertEquals(List.of("línea 2: cuotas \"6.5\" no es un número entero"),
+                    erroresAlLeer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,6.5,,01/12/2026,31/12/2026"));
+        }
+
+        @Test
+        @DisplayName("las reglas del dominio llegan con el número de línea")
+        void reglasDelDominio() {
+            assertEquals(List.of("línea 2: las cuotas sin interés tienen que ser al menos 2"),
+                    erroresAlLeer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,1,,01/12/2026,31/12/2026"));
+            assertEquals(List.of("línea 2: la vigenciaHasta no puede ser anterior a la vigenciaDesde"),
+                    erroresAlLeer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,6,,31/12/2026,01/12/2026"));
+        }
+    }
+
+    @Nested
+    @DisplayName("archivo")
+    class Archivo {
+
+        @Test
+        @DisplayName("rechaza un archivo vacío")
+        void archivoVacio() {
+            assertEquals(List.of("el archivo está vacío, falta el encabezado"), erroresAlLeer(""));
+        }
+
+        @Test
+        @DisplayName("rechaza un encabezado distinto y no sigue leyendo")
+        void encabezadoIncorrecto() {
+            List<String> errores = erroresAlLeer(
+                    "tipo,comercio,medio,porcentaje,tope,cuotas,dias,desde,hasta",
+                    "esta línea ni se mira");
+
+            assertEquals(1, errores.size());
+            assertTrue(errores.get(0).startsWith("línea 1: encabezado inesperado"));
+        }
+
+        @Test
+        @DisplayName("el mensaje de la excepción lista todos los errores")
+        void mensajeDeLaExcepcion() {
+            var excepcion = assertThrows(ArchivoDeBeneficiosInvalidoException.class, () -> leer(ENCABEZADO,
+                    "CUOTAS,carrefour,naranja-x,,,1,,01/12/2026,31/12/2026",
+                    "CUOTAS,carrefour,naranja-x,,,0,,01/12/2026,31/12/2026"));
+
+            assertTrue(excepcion.getMessage().contains("2 error(es)"));
+            assertTrue(excepcion.getMessage().contains("línea 2:"));
+            assertTrue(excepcion.getMessage().contains("línea 3:"));
+            assertFalse(excepcion.errores().isEmpty());
+        }
+    }
+}
