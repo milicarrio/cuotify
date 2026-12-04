@@ -1,4 +1,4 @@
-package com.cuotify.infraestructura;
+package com.cuotify.infraestructura.csv;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,7 +37,7 @@ class LectorCsvBeneficiosTest {
 
     /** Lee esperando que falle, y devuelve los errores informados. */
     private List<String> erroresAlLeer(String... lineas) {
-        return assertThrows(ArchivoDeBeneficiosInvalidoException.class, () -> leer(lineas)).errores();
+        return assertThrows(ArchivoCsvInvalidoException.class, () -> leer(lineas)).errores();
     }
 
     @Nested
@@ -254,7 +254,7 @@ class LectorCsvBeneficiosTest {
         @Test
         @DisplayName("el mensaje de la excepción lista todos los errores")
         void mensajeDeLaExcepcion() {
-            var excepcion = assertThrows(ArchivoDeBeneficiosInvalidoException.class, () -> leer(ENCABEZADO,
+            var excepcion = assertThrows(ArchivoCsvInvalidoException.class, () -> leer(ENCABEZADO,
                     "CUOTAS,carrefour,naranja-x,,,1,,01/12/2026,31/12/2026",
                     "CUOTAS,carrefour,naranja-x,,,0,,01/12/2026,31/12/2026"));
 

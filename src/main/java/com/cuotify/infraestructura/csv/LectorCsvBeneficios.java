@@ -1,13 +1,16 @@
-package com.cuotify.infraestructura;
+package com.cuotify.infraestructura.csv;
+
+import static com.cuotify.infraestructura.csv.LectorCsv.decimal;
+import static com.cuotify.infraestructura.csv.LectorCsv.entero;
+import static com.cuotify.infraestructura.csv.LectorCsv.obligatorio;
+import static com.cuotify.infraestructura.csv.LectorCsv.vacio;
 
 import com.cuotify.dominio.Beneficio;
 import com.cuotify.dominio.BeneficioCuotas;
 import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Condiciones;
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,7 +19,6 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -38,23 +40,17 @@ import java.util.Set;
  *   <li>{@code dias}: LUN, MAR, MIE, JUE, VIE, SAB, DOM separados por {@code |};
  *       vacío significa todos los días.</li>
  *   <li>Fechas en dd/mm/aaaa, con dos dígitos para día y mes.</li>
- *   <li>Decimales con punto. Ningún campo puede llevar comas: no hay soporte para
- *       comillas, porque el formato lo definimos nosotros.</li>
- *   <li>Las líneas en blanco y las que empiezan con {@code #} se ignoran.</li>
+ *   <li>Decimales con punto.</li>
  * </ul>
  *
- * <p>Todo o nada: si alguna línea tiene errores no se carga ninguna, y se informan
- * todos los errores juntos. Las reglas de negocio (porcentaje entre 0 y 100,
+ * <p>Las reglas comunes a todos los CSV (encabezado, comentarios, todo o nada)
+ * están en {@link LectorCsv}. Las reglas de negocio (porcentaje entre 0 y 100,
  * vigencia no invertida, etc.) no se repiten acá: las validan los constructores
  * del dominio, y este lector solo les agrega el número de línea.
  */
 public final class LectorCsvBeneficios {
 
     static final String ENCABEZADO = "tipo,comercio_id,medio_de_pago_id,porcentaje,tope,cuotas,dias,desde,hasta";
-    private static final int COLUMNAS = 9;
-
-    /** Marca de orden de bytes que Excel pone al principio de los archivos UTF-8. */
-    private static final char BOM = '﻿';
 
     /**
      * Dos reglas distintas, de dos lugares distintos:
@@ -89,65 +85,13 @@ public final class LectorCsvBeneficios {
      * Lee el CSV desde un {@link Reader}. Recibir un Reader y no una ruta permite
      * testear con el CSV escrito como texto, sin archivos temporales.
      *
-     * @throws ArchivoDeBeneficiosInvalidoException si hay al menos un error; no se carga nada
+     * @throws ArchivoCsvInvalidoException si hay al menos un error; no se carga nada
      */
     public List<Beneficio> leer(Reader reader) throws IOException {
-        Objects.requireNonNull(reader, "el reader no puede ser null");
-
-        BufferedReader lineas = new BufferedReader(reader);
-        List<Beneficio> beneficios = new ArrayList<>();
-        List<String> errores = new ArrayList<>();
-        boolean encabezadoLeido = false;
-        int numeroDeLinea = 0;
-
-        String linea;
-        while ((linea = lineas.readLine()) != null) {
-            numeroDeLinea++;
-            if (numeroDeLinea == 1 && !linea.isEmpty() && linea.charAt(0) == BOM) {
-                linea = linea.substring(1);
-            }
-            if (linea.isBlank() || linea.strip().startsWith("#")) {
-                continue;
-            }
-
-            if (!encabezadoLeido) {
-                if (!linea.strip().equals(ENCABEZADO)) {
-                    // Sin el encabezado esperado no sabemos qué es cada columna: no tiene sentido seguir.
-                    throw new ArchivoDeBeneficiosInvalidoException(List.of(
-                            "línea " + numeroDeLinea + ": encabezado inesperado, se espera \"" + ENCABEZADO + "\""));
-                }
-                encabezadoLeido = true;
-                continue;
-            }
-
-            try {
-                beneficios.add(parsearLinea(linea));
-            } catch (IllegalArgumentException e) {
-                errores.add("línea " + numeroDeLinea + ": " + e.getMessage());
-            }
-        }
-
-        if (!encabezadoLeido) {
-            throw new ArchivoDeBeneficiosInvalidoException(List.of("el archivo está vacío, falta el encabezado"));
-        }
-        if (!errores.isEmpty()) {
-            throw new ArchivoDeBeneficiosInvalidoException(errores);
-        }
-        return List.copyOf(beneficios);
+        return LectorCsv.leer(reader, ENCABEZADO, (campos, numeroDeLinea) -> parsear(campos));
     }
 
-    private static Beneficio parsearLinea(String linea) {
-        // El -1 conserva las columnas vacías del final; sin él, "...,,," perdería columnas.
-        String[] campos = linea.split(",", -1);
-        if (campos.length != COLUMNAS) {
-            throw new IllegalArgumentException(
-                    "se esperan " + COLUMNAS + " columnas y hay " + campos.length
-                            + " (¿un decimal con coma en vez de punto?)");
-        }
-        for (int i = 0; i < campos.length; i++) {
-            campos[i] = campos[i].strip();
-        }
-
+    private static Beneficio parsear(String[] campos) {
         String tipo = campos[0];
         String porcentaje = campos[3];
         String tope = campos[4];
@@ -176,35 +120,6 @@ public final class LectorCsvBeneficios {
             default -> throw new IllegalArgumentException(
                     "tipo \"" + tipo + "\" desconocido, se espera DESCUENTO o CUOTAS");
         };
-    }
-
-    private static String obligatorio(String columna, String valor) {
-        if (valor.isEmpty()) {
-            throw new IllegalArgumentException("falta " + columna);
-        }
-        return valor;
-    }
-
-    private static void vacio(String columna, String valor, String tipo) {
-        if (!valor.isEmpty()) {
-            throw new IllegalArgumentException(columna + " tiene que quedar vacía en un beneficio " + tipo);
-        }
-    }
-
-    private static BigDecimal decimal(String columna, String valor) {
-        try {
-            return new BigDecimal(valor);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(columna + " \"" + valor + "\" no es un número");
-        }
-    }
-
-    private static int entero(String columna, String valor) {
-        try {
-            return Integer.parseInt(valor);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(columna + " \"" + valor + "\" no es un número entero");
-        }
     }
 
     private static LocalDate fecha(String columna, String valor) {
