@@ -1,7 +1,10 @@
 package com.cuotify.infraestructura.config;
 
+import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Emisor;
+import com.cuotify.dominio.MedioDePago;
 import com.cuotify.infraestructura.csv.ArchivoCsvInvalidoException;
+import com.cuotify.infraestructura.csv.CatalogosEnMemoria;
 import com.cuotify.infraestructura.csv.LectorCsvBeneficios;
 import com.cuotify.infraestructura.csv.LectorCsvComercios;
 import com.cuotify.infraestructura.csv.LectorCsvEmisores;
@@ -15,6 +18,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,41 +37,42 @@ import org.springframework.core.io.Resource;
 @Profile("!postgres")
 class ConfiguracionCsv {
 
-    @Bean
-    RepositorioDeComerciosEnMemoria repositorioDeComercios(PropiedadesCuotify propiedades) {
-        Resource archivo = propiedades.archivos().comercios();
-        return new RepositorioDeComerciosEnMemoria(leer(archivo, reader -> new LectorCsvComercios().leer(reader)));
-    }
-
     /**
-     * Los ids del catálogo de emisores. No hay repositorio de emisores porque el
-     * caso de uso no los consulta: solo hacen falta para validar a qué apuntan los
-     * medios de pago y los beneficios. Es un bean para leer el archivo una sola vez.
+     * Los tres catálogos, leídos una sola vez. Los emisores van primero porque
+     * los medios de pago apuntan a ellos y se valida al leer.
      */
     @Bean
-    IdsDeEmisores idsDeEmisores(PropiedadesCuotify propiedades) {
-        List<Emisor> emisores = leer(propiedades.archivos().emisores(), reader -> new LectorCsvEmisores().leer(reader));
-        return new IdsDeEmisores(emisores.stream().map(Emisor::id).collect(Collectors.toUnmodifiableSet()));
-    }
-
-    record IdsDeEmisores(Set<String> ids) {
+    CatalogosEnMemoria catalogos(PropiedadesCuotify propiedades) {
+        var archivos = propiedades.archivos();
+        List<Emisor> emisores = leer(archivos.emisores(), reader -> new LectorCsvEmisores().leer(reader));
+        List<Comercio> comercios = leer(archivos.comercios(), reader -> new LectorCsvComercios().leer(reader));
+        List<MedioDePago> medios = leer(archivos.mediosDePago(), new LectorCsvMediosDePago(ids(emisores, Emisor::id))::leer);
+        return new CatalogosEnMemoria(comercios, medios, emisores);
     }
 
     @Bean
-    RepositorioDeMediosDePagoEnMemoria repositorioDeMediosDePago(PropiedadesCuotify propiedades,
-                                                                 IdsDeEmisores emisores) {
-        var lector = new LectorCsvMediosDePago(emisores.ids());
-        return new RepositorioDeMediosDePagoEnMemoria(leer(propiedades.archivos().mediosDePago(), lector::leer));
+    RepositorioDeComerciosEnMemoria repositorioDeComercios(CatalogosEnMemoria catalogos) {
+        return new RepositorioDeComerciosEnMemoria(catalogos.comercios());
+    }
+
+    @Bean
+    RepositorioDeMediosDePagoEnMemoria repositorioDeMediosDePago(CatalogosEnMemoria catalogos) {
+        return new RepositorioDeMediosDePagoEnMemoria(catalogos.mediosDePago());
     }
 
     /** Los beneficios se cargan después de los catálogos, para validar a qué apuntan. */
     @Bean
     RepositorioDeBeneficiosEnMemoria repositorioDeBeneficios(PropiedadesCuotify propiedades,
-                                                             RepositorioDeComerciosEnMemoria comercios,
-                                                             RepositorioDeMediosDePagoEnMemoria medios,
-                                                             IdsDeEmisores emisores) {
-        var lector = new LectorCsvBeneficios(comercios.ids(), medios.ids(), emisores.ids());
+                                                             CatalogosEnMemoria catalogos) {
+        var lector = new LectorCsvBeneficios(
+                ids(catalogos.comercios(), Comercio::id),
+                ids(catalogos.mediosDePago(), MedioDePago::id),
+                ids(catalogos.emisores(), Emisor::id));
         return new RepositorioDeBeneficiosEnMemoria(leer(propiedades.archivos().beneficios(), lector::leer));
+    }
+
+    private static <T> Set<String> ids(List<T> elementos, Function<T, String> id) {
+        return elementos.stream().map(id).collect(Collectors.toUnmodifiableSet());
     }
 
     @FunctionalInterface

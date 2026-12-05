@@ -1,8 +1,13 @@
 package com.cuotify.infraestructura.jpa;
 
+import com.cuotify.aplicacion.Catalogos;
 import com.cuotify.aplicacion.RepositorioDeBeneficios;
 import com.cuotify.aplicacion.RepositorioDeComercios;
 import com.cuotify.aplicacion.RepositorioDeMediosDePago;
+import com.cuotify.dominio.Comercio;
+import com.cuotify.dominio.Emisor;
+import com.cuotify.dominio.MedioDePago;
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -10,8 +15,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 /**
  * Con el perfil {@code postgres}, los repositorios de la aplicación leen de la
- * base. Cada adaptador es una lambda: traduce la interfaz de {@code aplicacion}
- * al repositorio de Spring Data y convierte las entidades al dominio.
+ * base. Cada adaptador traduce la interfaz de {@code aplicacion} al repositorio
+ * de Spring Data y convierte las entidades al dominio; si la interfaz tiene un
+ * solo método, alcanza con una lambda.
  *
  * <p>El caso de uso es el mismo que con CSV: no sabe cuál de las dos
  * implementaciones recibe.
@@ -36,5 +42,28 @@ class ConfiguracionJpa {
         return comercioId -> beneficios.findByComercioId(comercioId).stream()
                 .map(BeneficioEntidad::aDominio)
                 .toList();
+    }
+
+    /** Tres métodos: no entra en una lambda, va como clase anónima. */
+    @Bean
+    Catalogos catalogos(SpringDataRepositorios.Comercios comercios,
+                        SpringDataRepositorios.MediosDePago medios,
+                        SpringDataRepositorios.Emisores emisores) {
+        return new Catalogos() {
+            @Override
+            public List<Comercio> comercios() {
+                return comercios.findAll().stream().map(ComercioEntidad::aDominio).toList();
+            }
+
+            @Override
+            public List<MedioDePago> mediosDePago() {
+                return medios.findAll().stream().map(MedioDePagoEntidad::aDominio).toList();
+            }
+
+            @Override
+            public List<Emisor> emisores() {
+                return emisores.findAll().stream().map(EmisorEntidad::aDominio).toList();
+            }
+        };
     }
 }

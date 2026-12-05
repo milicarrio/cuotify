@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /** Catálogo de medios de pago cargado una vez, indexado por id. */
 public final class RepositorioDeMediosDePagoEnMemoria implements RepositorioDeMediosDePago {
@@ -27,10 +26,5 @@ public final class RepositorioDeMediosDePagoEnMemoria implements RepositorioDeMe
     @Override
     public Optional<MedioDePago> buscarPorId(String id) {
         return Optional.ofNullable(porId.get(id));
-    }
-
-    /** Ids del catálogo, para validar las referencias de los beneficios al cargarlos. */
-    public Set<String> ids() {
-        return Set.copyOf(porId.keySet());
     }
 }

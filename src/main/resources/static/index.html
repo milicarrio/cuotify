@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cuotify</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<main>
+    <h1>Cuotify</h1>
+    <p class="bajada">¿Con cuál de mis medios de pago me conviene pagar?</p>
+    <p class="nota">
+        Página de prueba de la API: todo lo que se ve sale de <code>/api/...</code>.
+        La documentación completa está en <a href="swagger-ui.html">Swagger UI</a>.
+        Los datos son de ejemplo, inventados.
+    </p>
+
+    <form id="formulario">
+        <label>Comercio
+            <select id="comercio" required></select>
+        </label>
+
+        <label>Monto en pesos
+            <input id="monto" type="number" min="0.01" step="0.01" value="60000" required>
+        </label>
+
+        <label>Fecha de la compra
+            <input id="fecha" type="date" required>
+        </label>
+
+        <fieldset>
+            <legend>Mis medios de pago</legend>
+            <div id="medios"></div>
+        </fieldset>
+
+        <details>
+            <summary>Avanzado</summary>
+            <label>Tasa mensual en % (vacío: la configurada)
+                <input id="tasa" type="number" min="0" step="0.1" placeholder="4">
+            </label>
+        </details>
+
+        <button type="submit">Comparar</button>
+    </form>
+
+    <section id="errores" class="errores" hidden></section>
+    <ol id="resultados" class="resultados"></ol>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

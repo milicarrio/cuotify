@@ -1,0 +1,93 @@
+/* Lo mínimo para que se lea bien. La página es para probar la API, no un producto. */
+
+body {
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+    margin: 0;
+    color: #222;
+    background: #f6f6f4;
+}
+
+main {
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+}
+
+h1 {
+    margin-bottom: 0;
+}
+
+.bajada {
+    margin-top: 0;
+    font-size: 1.1rem;
+}
+
+.nota {
+    font-size: 0.85rem;
+    color: #666;
+}
+
+form {
+    display: grid;
+    gap: 0.9rem;
+    margin: 1.5rem 0;
+}
+
+label {
+    display: grid;
+    gap: 0.25rem;
+}
+
+input, select, button {
+    font: inherit;
+    padding: 0.4rem;
+}
+
+fieldset label {
+    display: block;
+}
+
+.grupo {
+    margin: 0.4rem 0 0.2rem;
+    font-weight: 600;
+}
+
+button {
+    justify-self: start;
+    padding: 0.5rem 1.5rem;
+    cursor: pointer;
+}
+
+.errores {
+    border-left: 4px solid #c0392b;
+    background: #fdecea;
+    padding: 0.5rem 1rem;
+}
+
+.resultados {
+    padding-left: 1.5rem;
+}
+
+.resultados li {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 0.6rem 0.9rem;
+    margin-bottom: 0.6rem;
+}
+
+.resultados li:first-child {
+    border-color: #2e7d32;
+    border-width: 2px;
+}
+
+.ahorro {
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.detalle {
+    color: #555;
+    font-size: 0.9rem;
+}

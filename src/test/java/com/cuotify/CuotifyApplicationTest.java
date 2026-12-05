@@ -3,6 +3,8 @@ package com.cuotify;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -65,6 +67,26 @@ class CuotifyApplicationTest {
                 .andExpect(jsonPath("$.resultados[2].beneficio.cuotas").value(3))
                 .andExpect(jsonPath("$.resultados[2].beneficio.alcance.red").value("VISA"))
                 .andExpect(jsonPath("$.resultados[2].beneficio.alcance.tipoMedio").value("TARJETA_CREDITO"));
+    }
+
+    @Test
+    @DisplayName("de punta a punta: los catálogos salen de los CSV de ejemplo")
+    void catalogos() throws Exception {
+        mvc.perform(get("/api/comercios")).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/medios-de-pago")).andExpect(jsonPath("$.length()").value(4));
+        mvc.perform(get("/api/emisores"))
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].nombre").value("Banco Galicia"));
+    }
+
+    @Test
+    @DisplayName("sirve la página de prueba y sus archivos")
+    void paginaDePrueba() throws Exception {
+        mvc.perform(get("/index.html"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<script src=\"app.js\">")));
+        mvc.perform(get("/app.js")).andExpect(status().isOk());
+        mvc.perform(get("/estilos.css")).andExpect(status().isOk());
     }
 
     @Test

@@ -2,12 +2,14 @@ package com.cuotify.infraestructura.jpa;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.cuotify.aplicacion.Catalogos;
 import com.cuotify.aplicacion.RepositorioDeBeneficios;
 import com.cuotify.aplicacion.RepositorioDeComercios;
 import com.cuotify.aplicacion.RepositorioDeMediosDePago;
@@ -16,6 +18,7 @@ import com.cuotify.dominio.BeneficioCuotas;
 import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Condiciones;
+import com.cuotify.dominio.Emisor;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
 import com.cuotify.dominio.TipoMedioDePago;
@@ -73,6 +76,9 @@ class PostgresTest {
     private RepositorioDeBeneficios beneficios;
 
     @Autowired
+    private Catalogos catalogos;
+
+    @Autowired
     private JdbcClient jdbc;
 
     @Autowired
@@ -90,6 +96,15 @@ class PostgresTest {
             assertEquals(Optional.of(new MedioDePago("galicia", "Galicia Débito", TipoMedioDePago.TARJETA_DEBITO, "galicia", Red.VISA)),
                     medios.buscarPorId("galicia"));
             assertEquals(Optional.empty(), comercios.buscarPorId("jumbo"));
+        }
+
+        @Test
+        @DisplayName("los catálogos completos, con los datos de V2 y V3")
+        void catalogosCompletos() {
+            assertEquals(2, catalogos.comercios().size());
+            assertEquals(4, catalogos.mediosDePago().size());
+            assertTrue(catalogos.emisores().contains(new Emisor("galicia", "Banco Galicia")));
+            assertEquals(3, catalogos.emisores().size());
         }
 
         @Test

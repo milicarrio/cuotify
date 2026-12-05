@@ -20,6 +20,9 @@ final class SpringDataRepositorios {
     interface MediosDePago extends JpaRepository<MedioDePagoEntidad, String> {
     }
 
+    interface Emisores extends JpaRepository<EmisorEntidad, String> {
+    }
+
     interface Beneficios extends JpaRepository<BeneficioEntidad, Long> {
 
         /**
