@@ -73,6 +73,27 @@ public final class LectorCsvBeneficios {
             "SAB", DayOfWeek.SATURDAY,
             "DOM", DayOfWeek.SUNDAY);
 
+    /** Ids válidos de comercios y medios de pago, o null si no se verifican. */
+    private final Set<String> comerciosConocidos;
+    private final Set<String> mediosConocidos;
+
+    /**
+     * Lector que verifica que cada beneficio apunte a un comercio y a un medio de
+     * pago que existen en los catálogos. Es el equivalente de una foreign key:
+     * sin esto, un id mal escrito ("narnaja-x") cargaría una promo que no se
+     * aplicaría nunca, sin que nadie se entere.
+     */
+    public LectorCsvBeneficios(Set<String> comerciosConocidos, Set<String> mediosConocidos) {
+        this.comerciosConocidos = Set.copyOf(Objects.requireNonNull(comerciosConocidos, "los comercios no pueden ser null"));
+        this.mediosConocidos = Set.copyOf(Objects.requireNonNull(mediosConocidos, "los medios no pueden ser null"));
+    }
+
+    /** Lector que solo verifica el formato, sin mirar los catálogos. */
+    public LectorCsvBeneficios() {
+        this.comerciosConocidos = null;
+        this.mediosConocidos = null;
+    }
+
     /** Lee un archivo CSV en UTF-8. */
     public List<Beneficio> leer(Path archivo) throws IOException {
         Objects.requireNonNull(archivo, "el archivo no puede ser null");
@@ -91,15 +112,25 @@ public final class LectorCsvBeneficios {
         return LectorCsv.leer(reader, ENCABEZADO, (campos, numeroDeLinea) -> parsear(campos));
     }
 
-    private static Beneficio parsear(String[] campos) {
+    private Beneficio parsear(String[] campos) {
         String tipo = campos[0];
+        String comercioId = obligatorio("comercio_id", campos[1]);
+        String medioId = obligatorio("medio_de_pago_id", campos[2]);
         String porcentaje = campos[3];
         String tope = campos[4];
         String cuotas = campos[5];
 
+        if (comerciosConocidos != null && !comerciosConocidos.contains(comercioId)) {
+            throw new IllegalArgumentException("comercio \"" + comercioId + "\" no está en el catálogo de comercios");
+        }
+        if (mediosConocidos != null && !mediosConocidos.contains(medioId)) {
+            throw new IllegalArgumentException(
+                    "medio de pago \"" + medioId + "\" no está en el catálogo de medios de pago");
+        }
+
         Condiciones condiciones = new Condiciones(
-                obligatorio("comercio_id", campos[1]),
-                obligatorio("medio_de_pago_id", campos[2]),
+                comercioId,
+                medioId,
                 dias(campos[6]),
                 fecha("desde", campos[7]),
                 fecha("hasta", campos[8]));

@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.cuotify.dominio.Beneficio;
 import com.cuotify.dominio.BeneficioCuotas;
 import com.cuotify.dominio.BeneficioDescuento;
+import com.cuotify.dominio.Comercio;
+import com.cuotify.dominio.MedioDePago;
 import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
@@ -19,6 +21,8 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -227,6 +231,56 @@ class LectorCsvBeneficiosTest {
                     erroresAlLeer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,1,,01/12/2026,31/12/2026"));
             assertEquals(List.of("línea 2: la vigenciaHasta no puede ser anterior a la vigenciaDesde"),
                     erroresAlLeer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,6,,31/12/2026,01/12/2026"));
+        }
+    }
+
+    @Nested
+    @DisplayName("referencias a los catálogos")
+    class Catalogos {
+
+        private final LectorCsvBeneficios conCatalogos =
+                new LectorCsvBeneficios(Set.of("carrefour"), Set.of("naranja-x"));
+
+        private List<String> erroresConCatalogos(String... lineas) {
+            return assertThrows(ArchivoCsvInvalidoException.class,
+                    () -> conCatalogos.leer(new StringReader(String.join("\n", lineas)))).errores();
+        }
+
+        @Test
+        @DisplayName("acepta beneficios que apuntan a ids que existen")
+        void idsConocidos() throws IOException {
+            List<Beneficio> beneficios = conCatalogos.leer(new StringReader(String.join("\n", ENCABEZADO,
+                    "CUOTAS,carrefour,naranja-x,,,6,,01/12/2026,31/12/2026")));
+
+            assertEquals(1, beneficios.size());
+        }
+
+        @Test
+        @DisplayName("informa con su línea cada comercio o medio que no está en el catálogo")
+        void idsDesconocidos() {
+            List<String> errores = erroresConCatalogos(ENCABEZADO,
+                    "CUOTAS,carrefour,narnaja-x,,,6,,01/12/2026,31/12/2026",
+                    "CUOTAS,carrefour,naranja-x,,,6,,01/12/2026,31/12/2026",
+                    "CUOTAS,jumbo,naranja-x,,,6,,01/12/2026,31/12/2026");
+
+            assertEquals(List.of(
+                    "línea 2: medio de pago \"narnaja-x\" no está en el catálogo de medios de pago",
+                    "línea 4: comercio \"jumbo\" no está en el catálogo de comercios"), errores);
+        }
+
+        @Test
+        @DisplayName("los archivos de ejemplo del proyecto son coherentes entre sí")
+        void ejemplosCoherentes() throws IOException, URISyntaxException {
+            Set<String> comercios = new LectorCsvComercios().leer(recurso("/comercios-ejemplo.csv")).stream()
+                    .map(Comercio::id).collect(Collectors.toSet());
+            Set<String> medios = new LectorCsvMediosDePago().leer(recurso("/medios-de-pago-ejemplo.csv")).stream()
+                    .map(MedioDePago::id).collect(Collectors.toSet());
+
+            assertEquals(5, new LectorCsvBeneficios(comercios, medios).leer(recurso("/beneficios-ejemplo.csv")).size());
+        }
+
+        private Path recurso(String nombre) throws URISyntaxException {
+            return Path.of(getClass().getResource(nombre).toURI());
         }
     }
 
