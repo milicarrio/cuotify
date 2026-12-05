@@ -7,6 +7,17 @@ Comparador de beneficios de tarjetas y billeteras virtuales para Córdoba, Argen
 Responde una pregunta concreta: **dada una compra en un comercio, ¿con cuál de mis
 medios de pago me conviene pagar?**
 
+## Probalo online
+
+- **[La página de prueba](https://cuotify-haer.onrender.com/)**: elegís comercio,
+  monto y medios de pago, y ves el ranking.
+- **[Swagger UI](https://cuotify-haer.onrender.com/swagger-ui.html)**: la API
+  documentada, para probarla con "Try it out".
+
+Está en el plan gratis de Render, que apaga la app después de 15 minutos sin
+visitas: **la primera visita puede tardar cerca de un minuto** mientras arranca.
+Las siguientes son inmediatas. Los datos son de ejemplo, inventados.
+
 ## El problema
 
 Una compra de $60.000 en el súper. Con una tarjeta hay 10% de descuento; con otra,
@@ -267,6 +278,22 @@ devuelve está incompleto. Un test verifica que el contrato publicado coincida
 con el endpoint. Swagger UI queda prendido porque es un proyecto de
 portafolio; en un producto real se suele apagar en producción.
 
+**El arranque se midió con los recursos de producción.** El plan gratis de Render
+da 0,1 CPU y 512 MB. Con esos mismos límites en Docker
+(`--cpus=0.1 --memory=512m`), la app tardaba 217 segundos en responder. La imagen
+ahora usa CDS (*Class Data Sharing*): al construirla, la app arranca una vez y
+guarda las clases ya cargadas y verificadas, que cada arranque real reutiliza. Junto
+con un JIT más simple (`-XX:TieredStopAtLevel=1`), bajó a unos 105 segundos en la
+simulación; en Render, que rinde más que el límite estricto de Docker, despierta
+en unos 30 segundos.
+
+**El despliegue es código y depende del CI.** La configuración de Render está en
+[`render.yaml`](render.yaml), versionada como el resto. Cada push a `main` se
+despliega solo si los tests del CI pasaron, y Render no manda tráfico a la versión
+nueva hasta que `/actuator/health` responde: si arranca rota, sigue la anterior.
+De Actuator se expone solo ese endpoint, porque los demás muestran configuración
+interna.
+
 ## Formato del CSV
 
 ```csv
@@ -318,6 +345,8 @@ son inventados: no son promociones reales.
 - [x] Documentación de la API con OpenAPI y Swagger UI
 - [x] Promos por emisor, por red y por tipo de medio, además de por tarjeta
 - [x] Página de prueba que consume la API
+- [x] Desplegada en Render, con despliegue continuo después del CI
+- [ ] PostgreSQL también en producción
 
 Fuera de alcance por ahora: promociones combinadas (por ejemplo, descuento más
 cuotas) y montos mínimos de compra.
