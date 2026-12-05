@@ -7,7 +7,6 @@ import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.ResultadoComparacion;
-import com.cuotify.dominio.TasaMensual;
 import com.cuotify.dominio.TipoMedioDePago;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
@@ -36,14 +35,18 @@ public record RespuestaComparacion(ComercioJson comercio,
                 ComercioJson.de(compra.comercio()),
                 compra.monto(),
                 compra.fecha(),
-                porcentaje(comparacion.tasaMensual()),
+                sinCerosDeMas(comparacion.tasaMensual().fraccion().movePointRight(2)),
                 comparacion.resultados().stream().map(ResultadoJson::de).toList());
     }
 
-    /** 0.04 → 4, sin ceros de más. El max evita que 10 quede como 1E+1 en el JSON. */
-    private static BigDecimal porcentaje(TasaMensual tasa) {
-        BigDecimal porcentaje = tasa.fraccion().movePointRight(2).stripTrailingZeros();
-        return porcentaje.setScale(Math.max(porcentaje.scale(), 0));
+    /**
+     * 4.00 → 4, 12.50 → 12.5. Así un porcentaje sale igual venga de un CSV ("20")
+     * o de una columna NUMERIC(5,2) ("20.00"): la API no delata de dónde salen los
+     * datos. El max evita que 10 quede como 1E+1 en el JSON.
+     */
+    static BigDecimal sinCerosDeMas(BigDecimal numero) {
+        BigDecimal sinCeros = numero.stripTrailingZeros();
+        return sinCeros.setScale(Math.max(sinCeros.scale(), 0));
     }
 
     public record ComercioJson(String id, String nombre, String rubro) {
@@ -91,7 +94,7 @@ public record RespuestaComparacion(ComercioJson comercio,
         static BeneficioJson de(Beneficio beneficio) {
             return switch (beneficio) {
                 case BeneficioDescuento descuento -> new DescuentoJson(
-                        descuento.porcentajeDescuento(), descuento.topeReintegro());
+                        sinCerosDeMas(descuento.porcentajeDescuento()), descuento.topeReintegro());
                 case BeneficioCuotas cuotas -> new CuotasJson(cuotas.cantidadCuotas());
             };
         }
