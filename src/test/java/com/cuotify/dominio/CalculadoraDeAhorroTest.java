@@ -25,7 +25,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class CalculadoraDeAhorroTest {
 
-    private static final Condiciones CONDICIONES = new Condiciones("carrefour", "naranja-x", null,
+    private static final Condiciones CONDICIONES = new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null,
             LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
 
     private static final BigDecimal SESENTA_MIL = new BigDecimal("60000");

@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class BeneficioCuotasTest {
 
-    private static final Condiciones CONDICIONES = new Condiciones("carrefour", "naranja-x", null,
+    private static final Condiciones CONDICIONES = new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null,
             LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
 
     @ParameterizedTest(name = "rechaza {0} cuotas")
@@ -40,7 +40,7 @@ class BeneficioCuotasTest {
     @DisplayName("aplicaA delega en las condiciones")
     void aplicaADelegaEnLasCondiciones() {
         BeneficioCuotas seisCuotas = new BeneficioCuotas(CONDICIONES, 6);
-        MedioDePago naranja = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO);
+        MedioDePago naranja = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO, "naranja-x", Red.VISA);
         Comercio carrefour = new Comercio("carrefour", "Carrefour", "Supermercado");
 
         assertTrue(seisCuotas.aplicaA(new Compra(carrefour, BigDecimal.TEN, LocalDate.of(2026, 12, 9)), naranja));

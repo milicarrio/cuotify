@@ -1,13 +1,16 @@
 package com.cuotify.infraestructura.web;
 
 import com.cuotify.aplicacion.Comparacion;
+import com.cuotify.dominio.Alcance;
 import com.cuotify.dominio.Beneficio;
 import com.cuotify.dominio.BeneficioCuotas;
 import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.MedioDePago;
+import com.cuotify.dominio.Red;
 import com.cuotify.dominio.ResultadoComparacion;
 import com.cuotify.dominio.TipoMedioDePago;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping;
@@ -19,8 +22,8 @@ import java.util.List;
 /**
  * El JSON de respuesta. Son records propios de la capa web y no los del dominio:
  * así se puede cambiar el dominio sin romper a quien consume la API, y la API
- * muestra solo lo que tiene sentido afuera (por ejemplo, no expone el comercio y
- * el medio de cada beneficio, que ya están en la respuesta).
+ * muestra solo lo que tiene sentido afuera (por ejemplo, no repite el comercio de
+ * cada beneficio, que ya está en la respuesta).
  *
  * @param tasaMensual porcentaje mensual usado, en la misma escala que el parámetro {@code tasa}
  * @param resultados  del más conveniente al menos conveniente
@@ -59,9 +62,31 @@ public record RespuestaComparacion(ComercioJson comercio,
         }
     }
 
-    public record MedioDePagoJson(String id, String nombre, TipoMedioDePago tipo) {
+    public record MedioDePagoJson(String id,
+                                  String nombre,
+                                  TipoMedioDePago tipo,
+                                  @Schema(description = "Quién lo emite: un banco, una fintech o una billetera",
+                                          example = "galicia")
+                                  String emisorId,
+                                  @Schema(description = "La red de la tarjeta; null en una billetera")
+                                  Red red) {
         static MedioDePagoJson de(MedioDePago medio) {
-            return new MedioDePagoJson(medio.id(), medio.nombre(), medio.tipo());
+            return new MedioDePagoJson(medio.id(), medio.nombre(), medio.tipo(), medio.emisorId(), medio.red());
+        }
+    }
+
+    /**
+     * A qué medios de pago aplica un beneficio. Solo aparecen los criterios que
+     * filtran: un criterio ausente vale para cualquiera. {@code {"emisorId":"galicia"}}
+     * se lee "todas las del Galicia".
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "A qué medios aplica el beneficio. Solo aparecen los criterios que filtran: "
+            + "un medio puntual, o una combinación de emisor, red y tipo de medio.",
+            example = "{\"emisorId\": \"galicia\"}")
+    public record AlcanceJson(String medioDePagoId, String emisorId, Red red, TipoMedioDePago tipoMedio) {
+        static AlcanceJson de(Alcance alcance) {
+            return new AlcanceJson(alcance.medioDePagoId(), alcance.emisorId(), alcance.red(), alcance.tipo());
         }
     }
 
@@ -104,12 +129,15 @@ public record RespuestaComparacion(ComercioJson comercio,
         @JsonProperty("tipo")
         String tipo();
 
+        AlcanceJson alcance();
+
         /** Tercer switch exhaustivo sobre Beneficio: un tipo nuevo no compila hasta tener su JSON. */
         static BeneficioJson de(Beneficio beneficio) {
+            AlcanceJson alcance = AlcanceJson.de(beneficio.condiciones().alcance());
             return switch (beneficio) {
                 case BeneficioDescuento descuento -> new DescuentoJson(
-                        sinCerosDeMas(descuento.porcentajeDescuento()), descuento.topeReintegro());
-                case BeneficioCuotas cuotas -> new CuotasJson(cuotas.cantidadCuotas());
+                        sinCerosDeMas(descuento.porcentajeDescuento()), descuento.topeReintegro(), alcance);
+                case BeneficioCuotas cuotas -> new CuotasJson(cuotas.cantidadCuotas(), alcance);
             };
         }
     }
@@ -118,7 +146,8 @@ public record RespuestaComparacion(ComercioJson comercio,
     public record DescuentoJson(@Schema(description = "Porcentaje de descuento", example = "15")
                                 BigDecimal porcentaje,
                                 @Schema(description = "Tope de reintegro en pesos; null si no tiene", example = "6000")
-                                BigDecimal tope) implements BeneficioJson {
+                                BigDecimal tope,
+                                AlcanceJson alcance) implements BeneficioJson {
         @Override
         @Schema(allowableValues = "DESCUENTO", example = "DESCUENTO")
         public String tipo() {
@@ -127,7 +156,8 @@ public record RespuestaComparacion(ComercioJson comercio,
     }
 
     public record CuotasJson(@Schema(description = "Cantidad de cuotas sin interés", example = "6")
-                             int cuotas) implements BeneficioJson {
+                             int cuotas,
+                             AlcanceJson alcance) implements BeneficioJson {
         @Override
         @Schema(allowableValues = "CUOTAS", example = "CUOTAS")
         public String tipo() {

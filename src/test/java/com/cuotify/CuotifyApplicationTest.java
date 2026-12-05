@@ -46,6 +46,28 @@ class CuotifyApplicationTest {
     }
 
     @Test
+    @DisplayName("de punta a punta: una promo del emisor vale para todas sus tarjetas, y una de red para las de esa red")
+    void promosPorEmisorYPorRed() throws Exception {
+        // Jueves 10/12/2026 en Cordiez, $10.000, según beneficios-ejemplo.csv:
+        //   "todas las del Galicia": 20% tope 4000 → 2000 con débito y con crédito
+        //   "crédito Visa": 3 cuotas → Naranja X (crédito Visa) sí; Galicia Crédito (Mastercard) no
+        mvc.perform(get("/api/comparaciones?comercio=cordiez&monto=10000"
+                        + "&medios=naranja-x,galicia,galicia-credito&fecha=2026-12-10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultados[0].medioDePago.id").value("galicia-credito"))
+                .andExpect(jsonPath("$.resultados[0].ahorro").value(2000.00))
+                .andExpect(jsonPath("$.resultados[0].medioDePago.emisorId").value("galicia"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.alcance.emisorId").value("galicia"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.alcance.medioDePagoId").doesNotExist())
+                .andExpect(jsonPath("$.resultados[1].medioDePago.id").value("galicia"))
+                .andExpect(jsonPath("$.resultados[1].ahorro").value(2000.00))
+                .andExpect(jsonPath("$.resultados[2].medioDePago.id").value("naranja-x"))
+                .andExpect(jsonPath("$.resultados[2].beneficio.cuotas").value(3))
+                .andExpect(jsonPath("$.resultados[2].beneficio.alcance.red").value("VISA"))
+                .andExpect(jsonPath("$.resultados[2].beneficio.alcance.tipoMedio").value("TARJETA_CREDITO"));
+    }
+
+    @Test
     @DisplayName("si un beneficio apunta a un medio que no está en el catálogo, la app no arranca y dice dónde")
     void noArrancaConReferenciasRotas() {
         var app = new SpringApplicationBuilder(CuotifyApplication.class).web(WebApplicationType.NONE);

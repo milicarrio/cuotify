@@ -20,14 +20,14 @@ import org.junit.jupiter.params.provider.EnumSource;
 class CondicionesTest {
 
     private static final Comercio CARREFOUR = new Comercio("carrefour", "Carrefour", "Supermercado");
-    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO);
+    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO, "naranja-x", Red.VISA);
 
     /** Miércoles 9 de diciembre de 2026. */
     private static final LocalDate MIERCOLES = LocalDate.of(2026, 12, 9);
 
     /** Condiciones de Naranja X en Carrefour, vigentes todo diciembre de 2026. */
     private static Condiciones deDiciembre(Set<DayOfWeek> dias) {
-        return new Condiciones("carrefour", "naranja-x", dias,
+        return new Condiciones("carrefour", Alcance.delMedio("naranja-x"), dias,
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
     }
 
@@ -94,7 +94,7 @@ class CondicionesTest {
         @Test
         @DisplayName("aplica en una vigencia de un solo día")
         void aplicaEnVigenciaDeUnDia() {
-            Condiciones soloElMiercoles = new Condiciones("carrefour", "naranja-x", null, MIERCOLES, MIERCOLES);
+            Condiciones soloElMiercoles = new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null, MIERCOLES, MIERCOLES);
 
             assertTrue(soloElMiercoles.aplicaA(compraEl(MIERCOLES), NARANJA));
         }
@@ -102,7 +102,7 @@ class CondicionesTest {
         @Test
         @DisplayName("no aplica con otro medio de pago")
         void noAplicaConOtroMedio() {
-            MedioDePago otro = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL);
+            MedioDePago otro = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL, "mercado-pago", null);
 
             assertFalse(deDiciembre(null).aplicaA(compraEl(MIERCOLES), otro));
         }
@@ -124,17 +124,17 @@ class CondicionesTest {
         @DisplayName("rechaza una vigencia invertida")
         void rechazaVigenciaInvertida() {
             assertThrows(IllegalArgumentException.class, () -> new Condiciones(
-                    "carrefour", "naranja-x", null, LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1)));
+                    "carrefour", Alcance.delMedio("naranja-x"), null, LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1)));
         }
 
         @Test
         @DisplayName("rechaza ids y fechas null")
         void rechazaNulls() {
             LocalDate hoy = MIERCOLES;
-            assertThrows(NullPointerException.class, () -> new Condiciones(null, "naranja-x", null, hoy, hoy));
+            assertThrows(NullPointerException.class, () -> new Condiciones(null, Alcance.delMedio("naranja-x"), null, hoy, hoy));
             assertThrows(NullPointerException.class, () -> new Condiciones("carrefour", null, null, hoy, hoy));
-            assertThrows(NullPointerException.class, () -> new Condiciones("carrefour", "naranja-x", null, null, hoy));
-            assertThrows(NullPointerException.class, () -> new Condiciones("carrefour", "naranja-x", null, hoy, null));
+            assertThrows(NullPointerException.class, () -> new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null, null, hoy));
+            assertThrows(NullPointerException.class, () -> new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null, hoy, null));
         }
 
         @Test

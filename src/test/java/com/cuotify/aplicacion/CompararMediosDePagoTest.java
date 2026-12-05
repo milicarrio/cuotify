@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.cuotify.dominio.Alcance;
 import com.cuotify.dominio.Beneficio;
 import com.cuotify.dominio.BeneficioCuotas;
 import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Condiciones;
 import com.cuotify.dominio.MedioDePago;
+import com.cuotify.dominio.Red;
 import com.cuotify.dominio.ResultadoComparacion;
 import com.cuotify.dominio.TasaMensual;
 import com.cuotify.dominio.TipoMedioDePago;
@@ -32,8 +34,8 @@ import org.junit.jupiter.api.Test;
 class CompararMediosDePagoTest {
 
     private static final Comercio CARREFOUR = new Comercio("carrefour", "Carrefour", "Supermercado");
-    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO);
-    private static final MedioDePago MERCADO_PAGO = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL);
+    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO, "naranja-x", Red.VISA);
+    private static final MedioDePago MERCADO_PAGO = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL, "mercado-pago", null);
 
     private static final Map<String, Comercio> COMERCIOS = Map.of(CARREFOUR.id(), CARREFOUR);
     private static final Map<String, MedioDePago> MEDIOS = Map.of(NARANJA.id(), NARANJA, MERCADO_PAGO.id(), MERCADO_PAGO);
@@ -46,11 +48,11 @@ class CompararMediosDePagoTest {
     private static final BigDecimal SESENTA_MIL = new BigDecimal("60000");
 
     private static Condiciones vigenteSolo(MedioDePago medio, LocalDate dia) {
-        return new Condiciones("carrefour", medio.id(), null, dia, dia);
+        return new Condiciones("carrefour", Alcance.delMedio(medio.id()), null, dia, dia);
     }
 
     private static Condiciones todoDiciembre(MedioDePago medio) {
-        return new Condiciones("carrefour", medio.id(), null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+        return new Condiciones("carrefour", Alcance.delMedio(medio.id()), null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
     }
 
     private static CompararMediosDePago casoDeUso(List<Beneficio> beneficios) {
@@ -91,7 +93,7 @@ class CompararMediosDePagoTest {
         @Test
         @DisplayName("solo le pasa al comparador los beneficios del comercio de la compra")
         void pideLosBeneficiosDelComercio() {
-            Beneficio deOtroComercio = new BeneficioDescuento(new Condiciones("cordiez", "naranja-x", null,
+            Beneficio deOtroComercio = new BeneficioDescuento(new Condiciones("cordiez", Alcance.delMedio("naranja-x"), null,
                     LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)), new BigDecimal("50"), null);
 
             Comparacion comparacion = casoDeUso(List.of(deOtroComercio))

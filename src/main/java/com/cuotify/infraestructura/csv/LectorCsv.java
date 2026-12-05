@@ -5,8 +5,11 @@ import java.io.IOException;
 import java.io.Reader;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Lo común a todos los CSV de Cuotify: encabezado obligatorio, BOM de Excel,
@@ -121,5 +124,27 @@ final class LectorCsv {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(columna + " \"" + valor + "\" no es un número entero");
         }
+    }
+
+    /** Un valor de un enum, o null si el campo está vacío. El error lista los valores válidos. */
+    static <E extends Enum<E>> E enumerado(String columna, String valor, Class<E> tipo) {
+        if (valor.isEmpty()) {
+            return null;
+        }
+        try {
+            return Enum.valueOf(tipo, valor);
+        } catch (IllegalArgumentException e) {
+            String validos = Arrays.stream(tipo.getEnumConstants()).map(Enum::name).collect(Collectors.joining(", "));
+            throw new IllegalArgumentException(columna + " \"" + valor + "\" desconocido, se espera " + validos);
+        }
+    }
+
+    /** Un id que tiene que estar en un catálogo, si el lector lo verifica (catalogo no null). */
+    static String conocido(String id, Set<String> catalogo, String queEs, String nombreDelCatalogo) {
+        if (catalogo != null && !catalogo.contains(id)) {
+            throw new IllegalArgumentException(
+                    queEs + " \"" + id + "\" no está en el catálogo de " + nombreDelCatalogo);
+        }
+        return id;
     }
 }

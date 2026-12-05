@@ -1,6 +1,7 @@
 package com.cuotify.infraestructura.jpa;
 
 import com.cuotify.dominio.MedioDePago;
+import com.cuotify.dominio.Red;
 import com.cuotify.dominio.TipoMedioDePago;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -21,11 +22,16 @@ class MedioDePagoEntidad {
     @Enumerated(EnumType.STRING)
     private TipoMedioDePago tipo;
 
+    private String emisorId;
+
+    @Enumerated(EnumType.STRING)
+    private Red red;
+
     /** Para JPA. */
     protected MedioDePagoEntidad() {
     }
 
     MedioDePago aDominio() {
-        return new MedioDePago(id, nombre, tipo);
+        return new MedioDePago(id, nombre, tipo, emisorId, red);
     }
 }

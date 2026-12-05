@@ -1,3 +1,3 @@
-tipo,comercio_id,medio_de_pago_id,porcentaje,tope,cuotas,dias,desde,hasta
-DESCUENTO,carrefour,narnaja-x,30,6000,,MIE,01/12/2026,31/12/2026
-CUOTAS,carrefour,naranja-x,,,6,,01/12/2026,31/12/2026
+tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta
+DESCUENTO,carrefour,narnaja-x,,,,30,6000,,MIE,01/12/2026,31/12/2026
+CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026

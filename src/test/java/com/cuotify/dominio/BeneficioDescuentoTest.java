@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class BeneficioDescuentoTest {
 
-    private static final Condiciones CONDICIONES = new Condiciones("carrefour", "naranja-x", null,
+    private static final Condiciones CONDICIONES = new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null,
             LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
 
     private static BeneficioDescuento descuento(String porcentaje, String tope) {
@@ -122,8 +122,8 @@ class BeneficioDescuentoTest {
     void aplicaADelegaEnLasCondiciones() {
         Compra enCarrefour = new Compra(new Comercio("carrefour", "Carrefour", "Supermercado"),
                 new BigDecimal("10000"), LocalDate.of(2026, 12, 9));
-        MedioDePago naranja = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO);
-        MedioDePago otro = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL);
+        MedioDePago naranja = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO, "naranja-x", Red.VISA);
+        MedioDePago otro = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL, "mercado-pago", null);
 
         assertTrue(descuento("20", null).aplicaA(enCarrefour, naranja));
         assertFalse(descuento("20", null).aplicaA(enCarrefour, otro));

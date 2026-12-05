@@ -17,9 +17,9 @@ class ComparadorTest {
 
     private static final Comercio CARREFOUR = new Comercio("carrefour", "Carrefour", "Supermercado");
 
-    private static final MedioDePago GALICIA = new MedioDePago("galicia", "Galicia", TipoMedioDePago.TARJETA_DEBITO);
-    private static final MedioDePago MERCADO_PAGO = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL);
-    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO);
+    private static final MedioDePago GALICIA = new MedioDePago("galicia", "Galicia", TipoMedioDePago.TARJETA_DEBITO, "galicia", Red.VISA);
+    private static final MedioDePago MERCADO_PAGO = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL, "mercado-pago", null);
+    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO, "naranja-x", Red.VISA);
     private static final List<MedioDePago> TODOS = List.of(NARANJA, MERCADO_PAGO, GALICIA);
 
     /** Compra de $60.000 en Carrefour el miércoles 9 de diciembre de 2026. */
@@ -32,7 +32,8 @@ class ComparadorTest {
     }
 
     private static Condiciones enCarrefourEnDiciembre(MedioDePago medio) {
-        return new Condiciones("carrefour", medio.id(), null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+        return new Condiciones("carrefour", Alcance.delMedio(medio.id()), null,
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
     }
 
     private static BeneficioDescuento descuento(MedioDePago medio, String porcentaje, String tope) {
@@ -149,13 +150,52 @@ class ComparadorTest {
         @DisplayName("ignora beneficios de otro comercio, de otro medio o fuera de vigencia")
         void ignoraBeneficiosQueNoAplican() {
             List<Beneficio> beneficios = List.of(
-                    new BeneficioDescuento(new Condiciones("cordiez", "naranja-x", null,
+                    new BeneficioDescuento(new Condiciones("cordiez", Alcance.delMedio("naranja-x"), null,
                             LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)), new BigDecimal("50"), null),
                     descuento(MERCADO_PAGO, "50", null),
-                    new BeneficioDescuento(new Condiciones("carrefour", "naranja-x", null,
+                    new BeneficioDescuento(new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null,
                             LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)), new BigDecimal("50"), null));
 
             assertFalse(soloNaranja(AL_4_POR_CIENTO, beneficios).tieneBeneficio());
+        }
+    }
+
+    @Nested
+    @DisplayName("promos por emisor")
+    class PromosPorEmisor {
+
+        private static final MedioDePago GALICIA_CREDITO = new MedioDePago(
+                "galicia-credito", "Galicia Crédito", TipoMedioDePago.TARJETA_CREDITO, "galicia", Red.MASTERCARD);
+
+        @Test
+        @DisplayName("una promo del emisor aplica a cada medio de ese emisor, con la misma línea")
+        void aplicaATodosLosMediosDelEmisor() {
+            Beneficio todasLasDelGalicia = new BeneficioDescuento(new Condiciones("carrefour",
+                    Alcance.delEmisor("galicia"), null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)),
+                    new BigDecimal("10"), null);
+
+            List<ResultadoComparacion> resultados = AL_4_POR_CIENTO.comparar(
+                    COMPRA, List.of(GALICIA, GALICIA_CREDITO, NARANJA), List.of(todasLasDelGalicia));
+
+            // Las dos del Galicia ahorran 6000 (empatan y van por nombre); Naranja X, nada.
+            assertEquals(List.of(GALICIA, GALICIA_CREDITO, NARANJA), medios(resultados));
+            assertSame(todasLasDelGalicia, resultados.get(0).beneficio());
+            assertSame(todasLasDelGalicia, resultados.get(1).beneficio());
+            assertFalse(resultados.get(2).tieneBeneficio());
+        }
+
+        @Test
+        @DisplayName("si un medio tiene una promo propia y otra de su emisor, gana la de mayor ahorro")
+        void compiteConLaPromoPropia() {
+            Beneficio delEmisor = new BeneficioDescuento(new Condiciones("carrefour",
+                    Alcance.delEmisor("galicia"), null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)),
+                    new BigDecimal("10"), null);
+            Beneficio propia = descuento(GALICIA, "25", null);
+
+            ResultadoComparacion resultado = AL_4_POR_CIENTO.comparar(
+                    COMPRA, List.of(GALICIA), List.of(delEmisor, propia)).get(0);
+
+            assertSame(propia, resultado.beneficio());
         }
     }
 

@@ -1,6 +1,9 @@
 # Catálogo de medios de pago de EJEMPLO para probar Cuotify.
 # tipo: TARJETA_CREDITO, TARJETA_DEBITO o BILLETERA_VIRTUAL
-id,nombre,tipo
-naranja-x,Naranja X,TARJETA_CREDITO
-mercado-pago,Mercado Pago,BILLETERA_VIRTUAL
-galicia,Galicia Débito,TARJETA_DEBITO
+# emisor_id: un id del catálogo de emisores
+# red: VISA, MASTERCARD, AMERICAN_EXPRESS o CABAL; vacía en una billetera
+id,nombre,tipo,emisor_id,red
+naranja-x,Naranja X,TARJETA_CREDITO,naranja-x,VISA
+mercado-pago,Mercado Pago,BILLETERA_VIRTUAL,mercado-pago,
+galicia,Galicia Débito,TARJETA_DEBITO,galicia,VISA
+galicia-credito,Galicia Crédito,TARJETA_CREDITO,galicia,MASTERCARD

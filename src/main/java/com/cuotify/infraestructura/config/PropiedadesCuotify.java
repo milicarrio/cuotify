@@ -19,6 +19,6 @@ public record PropiedadesCuotify(BigDecimal tasaMensual, Archivos archivos) {
      * Rutas como {@code classpath:...} o {@code file:...}. Son {@link Resource} y
      * no {@code Path} porque dentro del jar los recursos no son archivos sueltos.
      */
-    public record Archivos(Resource comercios, Resource mediosDePago, Resource beneficios) {
+    public record Archivos(Resource comercios, Resource emisores, Resource mediosDePago, Resource beneficios) {
     }
 }

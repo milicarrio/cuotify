@@ -9,12 +9,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.cuotify.aplicacion.CompararMediosDePago;
+import com.cuotify.dominio.Alcance;
 import com.cuotify.dominio.Beneficio;
 import com.cuotify.dominio.BeneficioCuotas;
 import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Condiciones;
 import com.cuotify.dominio.MedioDePago;
+import com.cuotify.dominio.Red;
 import com.cuotify.dominio.TasaMensual;
 import com.cuotify.dominio.TipoMedioDePago;
 import java.math.BigDecimal;
@@ -43,8 +45,8 @@ import org.springframework.test.web.servlet.ResultActions;
 @WebMvcTest(ComparacionController.class)
 class ComparacionControllerTest {
 
-    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO);
-    private static final MedioDePago MERCADO_PAGO = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL);
+    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO, "naranja-x", Red.VISA);
+    private static final MedioDePago MERCADO_PAGO = new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL, "mercado-pago", null);
     private static final Comercio CARREFOUR = new Comercio("carrefour", "Carrefour", "Supermercado");
 
     /** Miércoles 9 de diciembre de 2026, el "hoy" de estos tests. */
@@ -70,7 +72,7 @@ class ComparacionControllerTest {
         }
 
         private static Condiciones todoDiciembre(MedioDePago medio) {
-            return new Condiciones("carrefour", medio.id(), null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+            return new Condiciones("carrefour", Alcance.delMedio(medio.id()), null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
         }
     }
 
@@ -102,6 +104,18 @@ class ComparacionControllerTest {
                     .andExpect(jsonPath("$.resultados[1].beneficio.tipo").value("DESCUENTO"))
                     .andExpect(jsonPath("$.resultados[1].beneficio.porcentaje").value(10))
                     .andExpect(jsonPath("$.resultados[1].beneficio.tope").value(nullValue()));
+        }
+
+        @Test
+        @DisplayName("muestra el emisor y la red del medio, y del alcance solo los criterios que filtran")
+        void emisorRedYAlcance() throws Exception {
+            consultar("comercio=carrefour&monto=60000&medios=mercado-pago,naranja-x")
+                    .andExpect(jsonPath("$.resultados[0].medioDePago.emisorId").value("naranja-x"))
+                    .andExpect(jsonPath("$.resultados[0].medioDePago.red").value("VISA"))
+                    .andExpect(jsonPath("$.resultados[1].medioDePago.red").value(nullValue()))
+                    .andExpect(jsonPath("$.resultados[0].beneficio.alcance.medioDePagoId").value("naranja-x"))
+                    .andExpect(jsonPath("$.resultados[0].beneficio.alcance.emisorId").doesNotExist())
+                    .andExpect(jsonPath("$.resultados[0].beneficio.alcance.red").doesNotExist());
         }
 
         @Test

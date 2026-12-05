@@ -11,11 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.cuotify.aplicacion.RepositorioDeBeneficios;
 import com.cuotify.aplicacion.RepositorioDeComercios;
 import com.cuotify.aplicacion.RepositorioDeMediosDePago;
+import com.cuotify.dominio.Alcance;
 import com.cuotify.dominio.BeneficioCuotas;
 import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Condiciones;
 import com.cuotify.dominio.MedioDePago;
+import com.cuotify.dominio.Red;
 import com.cuotify.dominio.TipoMedioDePago;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -85,7 +87,7 @@ class PostgresTest {
         void catalogos() {
             assertEquals(Optional.of(new Comercio("carrefour", "Carrefour", "Supermercado")),
                     comercios.buscarPorId("carrefour"));
-            assertEquals(Optional.of(new MedioDePago("galicia", "Galicia Débito", TipoMedioDePago.TARJETA_DEBITO)),
+            assertEquals(Optional.of(new MedioDePago("galicia", "Galicia Débito", TipoMedioDePago.TARJETA_DEBITO, "galicia", Red.VISA)),
                     medios.buscarPorId("galicia"));
             assertEquals(Optional.empty(), comercios.buscarPorId("jumbo"));
         }
@@ -97,11 +99,11 @@ class PostgresTest {
             // decimales. BigDecimal.equals distingue 30 de 30.00 (compareTo no), y
             // los records comparan con equals. Para los cálculos da lo mismo.
             Set<Object> esperados = Set.of(
-                    new BeneficioDescuento(new Condiciones("carrefour", "naranja-x", EnumSet.of(DayOfWeek.WEDNESDAY),
+                    new BeneficioDescuento(new Condiciones("carrefour", Alcance.delMedio("naranja-x"), EnumSet.of(DayOfWeek.WEDNESDAY),
                             DICIEMBRE_1, DICIEMBRE_31), new BigDecimal("30.00"), new BigDecimal("6000")),
-                    new BeneficioDescuento(new Condiciones("carrefour", "mercado-pago", null,
+                    new BeneficioDescuento(new Condiciones("carrefour", Alcance.delMedio("mercado-pago"), null,
                             DICIEMBRE_1, DICIEMBRE_31), new BigDecimal("15.00"), null),
-                    new BeneficioCuotas(new Condiciones("carrefour", "naranja-x", null,
+                    new BeneficioCuotas(new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null,
                             DICIEMBRE_1, DICIEMBRE_31), 6));
 
             assertEquals(esperados, Set.copyOf(beneficios.delComercio("carrefour")));
@@ -123,6 +125,26 @@ class PostgresTest {
                 .andExpect(jsonPath("$.resultados[2].medioDePago.id").value("galicia"))
                 // La base guarda 15.00; la API muestra 15, igual que con los CSV.
                 .andExpect(content().string(containsString("\"porcentaje\":15,")));
+    }
+
+    @Test
+    @DisplayName("de punta a punta: promos por emisor y por red, igual que con los CSV")
+    void promosPorEmisorYPorRed() throws Exception {
+        // Los mismos valores que CuotifyApplicationTest. Los datos salen de la V3.
+        mvc.perform(get("/api/comparaciones?comercio=cordiez&monto=10000"
+                        + "&medios=naranja-x,galicia,galicia-credito&fecha=2026-12-10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultados[0].medioDePago.id").value("galicia-credito"))
+                .andExpect(jsonPath("$.resultados[0].ahorro").value(2000.00))
+                .andExpect(jsonPath("$.resultados[0].medioDePago.emisorId").value("galicia"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.alcance.emisorId").value("galicia"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.alcance.medioDePagoId").doesNotExist())
+                .andExpect(jsonPath("$.resultados[1].medioDePago.id").value("galicia"))
+                .andExpect(jsonPath("$.resultados[1].ahorro").value(2000.00))
+                .andExpect(jsonPath("$.resultados[2].medioDePago.id").value("naranja-x"))
+                .andExpect(jsonPath("$.resultados[2].beneficio.cuotas").value(3))
+                .andExpect(jsonPath("$.resultados[2].beneficio.alcance.red").value("VISA"))
+                .andExpect(jsonPath("$.resultados[2].beneficio.alcance.tipoMedio").value("TARJETA_CREDITO"));
     }
 
     @Nested
@@ -155,6 +177,36 @@ class PostgresTest {
                     "'DESCUENTO', 'carrefour', 'naranja-x', 130, NULL, NULL, '2026-12-01', '2026-12-31'"));
             assertThrows(DataIntegrityViolationException.class, () -> insertarBeneficio(
                     "'CUOTAS', 'carrefour', 'naranja-x', NULL, NULL, 6, '2026-12-31', '2026-12-01'"));
+        }
+
+        private void insertarCuotasConAlcance(String medio, String emisor, String red, String tipoMedio) {
+            jdbc.sql("INSERT INTO beneficio (tipo, comercio_id, medio_de_pago_id, emisor_id, red, tipo_medio, "
+                            + "cuotas, vigencia_desde, vigencia_hasta) "
+                            + "VALUES ('CUOTAS', 'carrefour', ?, ?, ?, ?, 6, '2026-12-01', '2026-12-31')")
+                    .params(medio, emisor, red, tipoMedio).update();
+        }
+
+        @Test
+        @DisplayName("las reglas del alcance: al menos un criterio, y un medio puntual va solo")
+        void reglasDelAlcance() {
+            assertThrows(DataIntegrityViolationException.class, () -> insertarCuotasConAlcance(null, null, null, null));
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> insertarCuotasConAlcance("naranja-x", "galicia", null, null));
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> insertarCuotasConAlcance(null, null, "VISA", "BILLETERA_VIRTUAL"));
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> insertarCuotasConAlcance(null, "galcia", null, null));
+        }
+
+        @Test
+        @DisplayName("una tarjeta sin red o una billetera con red")
+        void redSegunTipo() {
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.sql(
+                    "INSERT INTO medio_de_pago (id, nombre, tipo, emisor_id, red) "
+                            + "VALUES ('galicia-2', 'Galicia 2', 'TARJETA_DEBITO', 'galicia', NULL)").update());
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.sql(
+                    "INSERT INTO medio_de_pago (id, nombre, tipo, emisor_id, red) "
+                            + "VALUES ('mp-2', 'MP 2', 'BILLETERA_VIRTUAL', 'mercado-pago', 'VISA')").update());
         }
     }
 }

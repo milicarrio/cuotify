@@ -1,14 +1,19 @@
 package com.cuotify.infraestructura.csv;
 
+import static com.cuotify.infraestructura.csv.LectorCsv.conocido;
 import static com.cuotify.infraestructura.csv.LectorCsv.decimal;
 import static com.cuotify.infraestructura.csv.LectorCsv.entero;
+import static com.cuotify.infraestructura.csv.LectorCsv.enumerado;
 import static com.cuotify.infraestructura.csv.LectorCsv.obligatorio;
 import static com.cuotify.infraestructura.csv.LectorCsv.vacio;
 
+import com.cuotify.dominio.Alcance;
 import com.cuotify.dominio.Beneficio;
 import com.cuotify.dominio.BeneficioCuotas;
 import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Condiciones;
+import com.cuotify.dominio.Red;
+import com.cuotify.dominio.TipoMedioDePago;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -29,14 +34,17 @@ import java.util.Set;
  * Lee beneficios desde un CSV con este formato:
  *
  * <pre>
- * tipo,comercio_id,medio_de_pago_id,porcentaje,tope,cuotas,dias,desde,hasta
- * DESCUENTO,carrefour,naranja-x,30,6000,,MIE|VIE,01/12/2026,31/12/2026
- * CUOTAS,carrefour,naranja-x,,,6,,01/12/2026,31/12/2026
+ * tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta
+ * DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026
+ * CUOTAS,carrefour,,galicia,VISA,TARJETA_CREDITO,,,6,,01/12/2026,31/12/2026
  * </pre>
  *
  * <ul>
  *   <li>{@code tipo} es el discriminador: DESCUENTO o CUOTAS. Las columnas que no
  *       corresponden al tipo tienen que quedar vacías.</li>
+ *   <li>A qué medios aplica ({@link Alcance}): un {@code medio_de_pago_id} puntual,
+ *       o una combinación de {@code emisor_id}, {@code red} y {@code tipo_medio}.
+ *       Las vacías no filtran; tiene que haber al menos una completa.</li>
  *   <li>{@code dias}: LUN, MAR, MIE, JUE, VIE, SAB, DOM separados por {@code |};
  *       vacío significa todos los días.</li>
  *   <li>Fechas en dd/mm/aaaa, con dos dígitos para día y mes.</li>
@@ -50,7 +58,8 @@ import java.util.Set;
  */
 public final class LectorCsvBeneficios {
 
-    static final String ENCABEZADO = "tipo,comercio_id,medio_de_pago_id,porcentaje,tope,cuotas,dias,desde,hasta";
+    static final String ENCABEZADO =
+            "tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta";
 
     /**
      * Dos reglas distintas, de dos lugares distintos:
@@ -73,25 +82,29 @@ public final class LectorCsvBeneficios {
             "SAB", DayOfWeek.SATURDAY,
             "DOM", DayOfWeek.SUNDAY);
 
-    /** Ids válidos de comercios y medios de pago, o null si no se verifican. */
+    /** Ids válidos de comercios, medios de pago y emisores, o null si no se verifican. */
     private final Set<String> comerciosConocidos;
     private final Set<String> mediosConocidos;
+    private final Set<String> emisoresConocidos;
 
     /**
-     * Lector que verifica que cada beneficio apunte a un comercio y a un medio de
-     * pago que existen en los catálogos. Es el equivalente de una foreign key:
+     * Lector que verifica que cada beneficio apunte a comercios, medios de pago y
+     * emisores que existen en los catálogos. Es el equivalente de una foreign key:
      * sin esto, un id mal escrito ("narnaja-x") cargaría una promo que no se
      * aplicaría nunca, sin que nadie se entere.
      */
-    public LectorCsvBeneficios(Set<String> comerciosConocidos, Set<String> mediosConocidos) {
+    public LectorCsvBeneficios(Set<String> comerciosConocidos, Set<String> mediosConocidos,
+                               Set<String> emisoresConocidos) {
         this.comerciosConocidos = Set.copyOf(Objects.requireNonNull(comerciosConocidos, "los comercios no pueden ser null"));
         this.mediosConocidos = Set.copyOf(Objects.requireNonNull(mediosConocidos, "los medios no pueden ser null"));
+        this.emisoresConocidos = Set.copyOf(Objects.requireNonNull(emisoresConocidos, "los emisores no pueden ser null"));
     }
 
     /** Lector que solo verifica el formato, sin mirar los catálogos. */
     public LectorCsvBeneficios() {
         this.comerciosConocidos = null;
         this.mediosConocidos = null;
+        this.emisoresConocidos = null;
     }
 
     /** Lee un archivo CSV en UTF-8. */
@@ -114,26 +127,17 @@ public final class LectorCsvBeneficios {
 
     private Beneficio parsear(String[] campos) {
         String tipo = campos[0];
-        String comercioId = obligatorio("comercio_id", campos[1]);
-        String medioId = obligatorio("medio_de_pago_id", campos[2]);
-        String porcentaje = campos[3];
-        String tope = campos[4];
-        String cuotas = campos[5];
-
-        if (comerciosConocidos != null && !comerciosConocidos.contains(comercioId)) {
-            throw new IllegalArgumentException("comercio \"" + comercioId + "\" no está en el catálogo de comercios");
-        }
-        if (mediosConocidos != null && !mediosConocidos.contains(medioId)) {
-            throw new IllegalArgumentException(
-                    "medio de pago \"" + medioId + "\" no está en el catálogo de medios de pago");
-        }
+        String comercioId = conocido(obligatorio("comercio_id", campos[1]), comerciosConocidos, "comercio", "comercios");
+        String porcentaje = campos[6];
+        String tope = campos[7];
+        String cuotas = campos[8];
 
         Condiciones condiciones = new Condiciones(
                 comercioId,
-                medioId,
-                dias(campos[6]),
-                fecha("desde", campos[7]),
-                fecha("hasta", campos[8]));
+                alcance(campos[2], campos[3], campos[4], campos[5]),
+                dias(campos[9]),
+                fecha("desde", campos[10]),
+                fecha("hasta", campos[11]));
 
         return switch (tipo) {
             case "DESCUENTO" -> {
@@ -151,6 +155,15 @@ public final class LectorCsvBeneficios {
             default -> throw new IllegalArgumentException(
                     "tipo \"" + tipo + "\" desconocido, se espera DESCUENTO o CUOTAS");
         };
+    }
+
+    /** Las columnas vacías no filtran. Que haya al menos un criterio lo valida {@link Alcance}. */
+    private Alcance alcance(String medioId, String emisorId, String red, String tipoMedio) {
+        return new Alcance(
+                medioId.isEmpty() ? null : conocido(medioId, mediosConocidos, "medio de pago", "medios de pago"),
+                emisorId.isEmpty() ? null : conocido(emisorId, emisoresConocidos, "emisor", "emisores"),
+                enumerado("red", red, Red.class),
+                enumerado("tipo_medio", tipoMedio, TipoMedioDePago.class));
     }
 
     private static LocalDate fecha(String columna, String valor) {

@@ -14,10 +14,10 @@ import org.junit.jupiter.api.Test;
 
 class ResultadoComparacionTest {
 
-    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO);
+    private static final MedioDePago NARANJA = new MedioDePago("naranja-x", "Naranja X", TipoMedioDePago.TARJETA_CREDITO, "naranja-x", Red.VISA);
     private static final BigDecimal MONTO = new BigDecimal("60000");
     private static final Beneficio DIEZ_POR_CIENTO = new BeneficioDescuento(
-            new Condiciones("carrefour", "naranja-x", null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)),
+            new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)),
             new BigDecimal("10"), null);
 
     @Nested

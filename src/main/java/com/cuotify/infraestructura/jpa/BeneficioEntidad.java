@@ -1,7 +1,10 @@
 package com.cuotify.infraestructura.jpa;
 
+import com.cuotify.dominio.Alcance;
 import com.cuotify.dominio.Beneficio;
 import com.cuotify.dominio.Condiciones;
+import com.cuotify.dominio.Red;
+import com.cuotify.dominio.TipoMedioDePago;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorColumn;
@@ -42,7 +45,15 @@ abstract class BeneficioEntidad {
     private Long id;
 
     private String comercioId;
+
+    // El alcance: a qué medios aplica. Las columnas en NULL no filtran.
     private String medioDePagoId;
+    private String emisorId;
+    @Enumerated(EnumType.STRING)
+    private Red red;
+    @Enumerated(EnumType.STRING)
+    private TipoMedioDePago tipoMedio;
+
     private LocalDate vigenciaDesde;
     private LocalDate vigenciaHasta;
 
@@ -61,6 +72,7 @@ abstract class BeneficioEntidad {
 
     protected Condiciones condiciones() {
         Set<DayOfWeek> copia = dias.isEmpty() ? EnumSet.noneOf(DayOfWeek.class) : EnumSet.copyOf(dias);
-        return new Condiciones(comercioId, medioDePagoId, copia, vigenciaDesde, vigenciaHasta);
+        return new Condiciones(comercioId, new Alcance(medioDePagoId, emisorId, red, tipoMedio),
+                copia, vigenciaDesde, vigenciaHasta);
     }
 }
