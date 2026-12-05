@@ -51,10 +51,15 @@ Los tests contra PostgreSQL usan [Testcontainers](https://testcontainers.com/):
 levantan un Postgres real en un contenedor. Sin Docker andando se saltean en la
 máquina local; en el CI corren siempre.
 
-Con la app levantada, la forma más fácil de probarla es
-**[Swagger UI](http://localhost:8080/swagger-ui.html)**: documenta cada parámetro
-y la respuesta, y con "Try it out" → "Execute" hace una consulta con datos de
-ejemplo ya cargados. El contrato OpenAPI en JSON está en `/v3/api-docs`.
+Con la app levantada hay dos formas de probarla desde el navegador:
+
+- **[La página de prueba](http://localhost:8080/)**: elegís comercio, monto y tus
+  medios de pago, y ves el ranking. Es HTML, CSS y JavaScript sin frameworks, y
+  solo llama a la API: el proyecto es de backend, y la página existe para verlo
+  funcionar.
+- **[Swagger UI](http://localhost:8080/swagger-ui.html)**: documenta cada parámetro
+  y la respuesta, y con "Try it out" → "Execute" hace una consulta con datos de
+  ejemplo ya cargados. El contrato OpenAPI en JSON está en `/v3/api-docs`.
 
 O desde la terminal:
 
@@ -63,6 +68,9 @@ curl "http://localhost:8080/api/comparaciones?comercio=carrefour&monto=60000&med
 ```
 
 ## API
+
+`GET /api/comercios`, `GET /api/medios-de-pago` y `GET /api/emisores` devuelven
+los catálogos ordenados por nombre, para armar formularios.
 
 `GET /api/comparaciones`
 
@@ -121,7 +129,7 @@ com.cuotify
     ├── csv/          lectura de CSV y repositorios en memoria
     ├── jpa/          entidades JPA y repositorios sobre PostgreSQL
     ├── config/       arma la aplicación: qué implementación usa cada interfaz
-    └── web/          API REST: controlador, JSON, errores y documentación OpenAPI
+    └── web/          API REST: controladores, JSON, errores y documentación OpenAPI
 ```
 
 Spring Boot solo aparece en `infraestructura` (y en `CuotifyApplication`, el
@@ -195,6 +203,13 @@ pide comercios, medios de pago y beneficios a través de interfaces de repositor
 definidas en `aplicacion`. Las implementa la infraestructura dos veces, con CSV
 en memoria y con PostgreSQL, y el caso de uso no se enteró: cuando se agregó la
 base, no cambió ni una línea de él ni del dominio. "Hoy" sale de un `Clock` inyectado, para que los tests fijen la fecha.
+
+**Buscar y listar son interfaces distintas.** El caso de uso busca comercios y
+medios por id; la página necesita listarlos. En vez de agregar `todos()` a los
+repositorios, listar está en otra interfaz, `Catalogos`: el caso de uso no
+depende de métodos que no usa (segregación de interfaces, la "I" de SOLID). El
+controlador de catálogos la usa directo, sin un caso de uso en el medio, porque
+listar no tiene reglas: una clase que solo pasa la llamada sería una capa vacía.
 
 **La carga de CSV es todo o nada.** Si una línea tiene errores no se carga ninguna,
 porque una promo salteada en silencio terminaría en una recomendación equivocada.
@@ -302,6 +317,7 @@ son inventados: no son promociones reales.
 - [x] Persistencia en PostgreSQL, con Docker
 - [x] Documentación de la API con OpenAPI y Swagger UI
 - [x] Promos por emisor, por red y por tipo de medio, además de por tarjeta
+- [x] Página de prueba que consume la API
 
 Fuera de alcance por ahora: promociones combinadas (por ejemplo, descuento más
 cuotas) y montos mínimos de compra.
