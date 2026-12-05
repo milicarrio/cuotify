@@ -81,15 +81,24 @@ Respuesta (resumida), del medio más conveniente al menos conveniente:
   "comercio": { "id": "carrefour", "nombre": "Carrefour", "rubro": "Supermercado" },
   "monto": 60000, "fecha": "2026-12-09", "tasaMensual": 4,
   "resultados": [
-    { "medioDePago": { "id": "mercado-pago", "nombre": "Mercado Pago", "tipo": "BILLETERA_VIRTUAL" },
+    { "medioDePago": { "id": "mercado-pago", "nombre": "Mercado Pago", "tipo": "BILLETERA_VIRTUAL",
+                       "emisorId": "mercado-pago", "red": null },
       "ahorro": 9000.00, "costoEnPesosDeHoy": 51000.00,
-      "beneficio": { "tipo": "DESCUENTO", "porcentaje": 15, "tope": null } },
-    { "medioDePago": { "id": "naranja-x", "nombre": "Naranja X", "tipo": "TARJETA_CREDITO" },
+      "beneficio": { "tipo": "DESCUENTO", "porcentaje": 15, "tope": null,
+                     "alcance": { "medioDePagoId": "mercado-pago" } } },
+    { "medioDePago": { "id": "naranja-x", "nombre": "Naranja X", "tipo": "TARJETA_CREDITO",
+                       "emisorId": "naranja-x", "red": "VISA" },
       "ahorro": 7578.63, "costoEnPesosDeHoy": 52421.37,
-      "beneficio": { "tipo": "CUOTAS", "cuotas": 6 } }
+      "beneficio": { "tipo": "CUOTAS", "cuotas": 6,
+                     "alcance": { "medioDePagoId": "naranja-x" } } }
   ]
 }
 ```
+
+`alcance` dice a qué medios aplica la promo, y solo trae los criterios que
+filtran: `{ "medioDePagoId": "naranja-x" }` es una promo de esa tarjeta;
+`{ "emisorId": "galicia" }`, de todas las del Galicia;
+`{ "red": "VISA", "tipoMedio": "TARJETA_CREDITO" }`, de cualquier crédito Visa.
 
 Los errores responden 400 con [`ProblemDetail`](https://www.rfc-editor.org/rfc/rfc9457)
 y listan todos los problemas juntos:
@@ -153,6 +162,22 @@ vigencia son comunes a los dos tipos de beneficio. Viven en el record `Condicion
 que cada beneficio compone. Los records no pueden heredar de una clase, y así las
 reglas de aplicabilidad están escritas en un solo lugar.
 
+**Una promo dice a quién le aplica, no una lista de tarjetas.** Las promos
+reales se publican por tarjeta ("solo con Mercado Pago"), por emisor ("todas las
+del Galicia"), por red ("crédito Visa") o combinando criterios ("crédito Visa del
+Galicia"). El record `Alcance` tiene esos criterios, todos opcionales, y un medio
+de pago entra si cumple todos los que están completos: es el patrón
+*Specification*. Una sealed interface con un caso por criterio no podía expresar
+las combinaciones. Agregarlo no cambió el comparador ni el caso de uso: solo
+cambió la pregunta "¿este beneficio es de este medio?", que ya vivía en un solo
+lugar.
+
+**Emisores en un catálogo, redes en un enum.** Los emisores (bancos, fintechs,
+billeteras) aparecen seguido, así que son datos: se agregan editando un CSV o la
+base, sin recompilar. Las redes casi nunca cambian, así que son un enum y el
+compilador ayuda. Se dice "emisor" y no "banco" porque muchas promos las dan
+Naranja X o Mercado Pago: así todo medio de pago tiene uno.
+
 **El comparador no guarda estado.** Recibe la calculadora por constructor y los
 beneficios en cada llamada, para que quien lo use pueda traer de la base de datos
 solo los beneficios del comercio de la compra. Cada medio de pago se queda con el
@@ -178,7 +203,7 @@ corregirlos de una vez. Las reglas de negocio no se repiten en el lector: las
 validan los constructores del dominio, y el lector solo agrega el número de línea.
 
 **Si los datos están mal, la aplicación no arranca.** Un beneficio que apunta a un
-comercio o medio de pago que no está en los catálogos (por ejemplo, `narnaja-x`)
+comercio, medio de pago o emisor que no está en los catálogos (por ejemplo, `narnaja-x`)
 frena el arranque con el archivo y la línea. Es el equivalente de una foreign key:
 sin esa validación, la promo se cargaría y no se aplicaría nunca.
 
@@ -194,7 +219,10 @@ versionados en [`db/migration`](src/main/resources/db/migration), que quedan en
 git como el resto del código. Hibernate solo valida al arrancar que las entidades
 coincidan con las tablas. Las reglas del dominio se repiten como `CHECK` y foreign
 keys: la base puede recibir datos por caminos que no pasan por Java, y no debe
-aceptar un beneficio que el dominio rechazaría.
+aceptar un beneficio que el dominio rechazaría. Una migración aplicada no se
+edita nunca: Flyway guarda su checksum y se niega a arrancar si cambió. Por eso
+las promos por emisor llegaron como una V3 que modifica las tablas, igual que se
+haría con una base en producción que ya tiene datos.
 
 **Los tests usan el mismo Postgres que producción.** Con Testcontainers, no con
 una base en memoria que lo imita: un test que pasa en H2 puede fallar en Postgres.
@@ -227,18 +255,22 @@ portafolio; en un producto real se suele apagar en producción.
 ## Formato del CSV
 
 ```csv
-tipo,comercio_id,medio_de_pago_id,porcentaje,tope,cuotas,dias,desde,hasta
-DESCUENTO,carrefour,naranja-x,30,6000,,MIE|VIE,01/12/2026,31/12/2026
-CUOTAS,carrefour,naranja-x,,,6,,01/12/2026,31/12/2026
+tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta
+DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026
+DESCUENTO,cordiez,,galicia,,,20,4000,,JUE|VIE,01/12/2026,15/12/2026
+CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026
 ```
 
 - `tipo` es `DESCUENTO` o `CUOTAS`. Las columnas que no corresponden al tipo quedan vacías.
+- A qué medios aplica: un `medio_de_pago_id` puntual (solo), o una combinación de
+  `emisor_id`, `red` y `tipo_medio`. Las vacías no filtran; al menos una va completa.
+  En el ejemplo: una tarjeta, todas las del Galicia y cualquier crédito Visa.
 - `dias`: `LUN`, `MAR`, `MIE`, `JUE`, `VIE`, `SAB`, `DOM`, separados por `|`. Vacío significa todos los días.
 - Fechas en `dd/mm/aaaa`, con dos dígitos para día y mes. La vigencia incluye las dos puntas.
 - Decimales con punto. Se ignoran las líneas en blanco y las que empiezan con `#`.
 
-Los comercios y los medios de pago tienen sus propios catálogos, con el mismo
-estilo y ids que no se pueden repetir:
+Los comercios, los emisores y los medios de pago tienen sus propios catálogos,
+con el mismo estilo y ids que no se pueden repetir:
 
 ```csv
 id,nombre,rubro
@@ -246,11 +278,19 @@ carrefour,Carrefour,Supermercado
 ```
 
 ```csv
-id,nombre,tipo
-naranja-x,Naranja X,TARJETA_CREDITO
+id,nombre
+galicia,Banco Galicia
 ```
 
-`tipo` es `TARJETA_CREDITO`, `TARJETA_DEBITO` o `BILLETERA_VIRTUAL`.
+```csv
+id,nombre,tipo,emisor_id,red
+naranja-x,Naranja X,TARJETA_CREDITO,naranja-x,VISA
+mercado-pago,Mercado Pago,BILLETERA_VIRTUAL,mercado-pago,
+```
+
+`tipo` es `TARJETA_CREDITO`, `TARJETA_DEBITO` o `BILLETERA_VIRTUAL`. `red` es
+`VISA`, `MASTERCARD`, `AMERICAN_EXPRESS` o `CABAL`: obligatoria en una tarjeta y
+vacía en una billetera.
 
 Hay ejemplos completos en [`src/main/resources/`](src/main/resources/). Sus datos
 son inventados: no son promociones reales.
@@ -261,6 +301,7 @@ son inventados: no son promociones reales.
 - [x] API REST con Spring Boot
 - [x] Persistencia en PostgreSQL, con Docker
 - [x] Documentación de la API con OpenAPI y Swagger UI
+- [x] Promos por emisor, por red y por tipo de medio, además de por tarjeta
 
 Fuera de alcance por ahora: promociones combinadas (por ejemplo, descuento más
 cuotas) y montos mínimos de compra.
