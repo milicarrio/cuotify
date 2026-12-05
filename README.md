@@ -51,7 +51,12 @@ Los tests contra PostgreSQL usan [Testcontainers](https://testcontainers.com/):
 levantan un Postgres real en un contenedor. Sin Docker andando se saltean en la
 máquina local; en el CI corren siempre.
 
-Con la app levantada:
+Con la app levantada, la forma más fácil de probarla es
+**[Swagger UI](http://localhost:8080/swagger-ui.html)**: documenta cada parámetro
+y la respuesta, y con "Try it out" → "Execute" hace una consulta con datos de
+ejemplo ya cargados. El contrato OpenAPI en JSON está en `/v3/api-docs`.
+
+O desde la terminal:
 
 ```sh
 curl "http://localhost:8080/api/comparaciones?comercio=carrefour&monto=60000&medios=naranja-x,mercado-pago,galicia&fecha=2026-12-09"
@@ -107,7 +112,7 @@ com.cuotify
     ├── csv/          lectura de CSV y repositorios en memoria
     ├── jpa/          entidades JPA y repositorios sobre PostgreSQL
     ├── config/       arma la aplicación: qué implementación usa cada interfaz
-    └── web/          API REST: controlador, JSON y errores
+    └── web/          API REST: controlador, JSON, errores y documentación OpenAPI
 ```
 
 Spring Boot solo aparece en `infraestructura` (y en `CuotifyApplication`, el
@@ -210,6 +215,15 @@ consulta que el dominio rechaza se informan como 400. Una
 un error de programación: durante el desarrollo, un error de configuración de
 Spring salía como "consulta inválida", y un test cuida que no vuelva a pasar.
 
+**La documentación de la API sale del código.** [springdoc](https://springdoc.org/)
+genera el contrato OpenAPI leyendo el controlador, así que no se desactualiza
+como un documento escrito aparte. Las anotaciones agregan lo que el código no
+dice: qué significa cada parámetro, un ejemplo con el que la consulta funciona,
+y el error 400 con su formato, porque un contrato que no dice qué errores
+devuelve está incompleto. Un test verifica que el contrato publicado coincida
+con el endpoint. Swagger UI queda prendido porque es un proyecto de
+portafolio; en un producto real se suele apagar en producción.
+
 ## Formato del CSV
 
 ```csv
@@ -246,6 +260,7 @@ son inventados: no son promociones reales.
 - [x] Integración continua con GitHub Actions
 - [x] API REST con Spring Boot
 - [x] Persistencia en PostgreSQL, con Docker
+- [x] Documentación de la API con OpenAPI y Swagger UI
 
 Fuera de alcance por ahora: promociones combinadas (por ejemplo, descuento más
 cuotas) y montos mínimos de compra.
