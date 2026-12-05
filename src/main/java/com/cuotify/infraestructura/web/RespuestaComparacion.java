@@ -10,6 +10,8 @@ import com.cuotify.dominio.ResultadoComparacion;
 import com.cuotify.dominio.TipoMedioDePago;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import io.swagger.v3.oas.annotations.media.DiscriminatorMapping;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,7 +28,9 @@ import java.util.List;
 public record RespuestaComparacion(ComercioJson comercio,
                                    BigDecimal monto,
                                    LocalDate fecha,
+                                   @Schema(description = "Tasa mensual usada, en porcentaje (4 = 4%)", example = "4")
                                    BigDecimal tasaMensual,
+                                   @Schema(description = "Del medio más conveniente al menos conveniente")
                                    List<ResultadoJson> resultados) {
 
     static RespuestaComparacion de(Comparacion comparacion) {
@@ -67,8 +71,12 @@ public record RespuestaComparacion(ComercioJson comercio,
      * @param beneficio         el que se usaría, o null si el medio no tiene ninguno
      */
     public record ResultadoJson(MedioDePagoJson medioDePago,
+                                @Schema(description = "Ahorro en pesos de hoy", example = "9000.00")
                                 BigDecimal ahorro,
+                                @Schema(description = "Lo que cuesta la compra con este medio, en pesos de hoy",
+                                        example = "51000.00")
                                 BigDecimal costoEnPesosDeHoy,
+                                @Schema(description = "El beneficio que se usaría; null si el medio no tiene ninguno vigente")
                                 BeneficioJson beneficio) {
         static ResultadoJson de(ResultadoComparacion resultado) {
             return new ResultadoJson(
@@ -84,6 +92,12 @@ public record RespuestaComparacion(ComercioJson comercio,
      * que quien consume sepa cuál es.
      */
     @JsonPropertyOrder("tipo")
+    @Schema(description = "Un descuento o cuotas sin interés; el campo tipo dice cuál",
+            oneOf = {DescuentoJson.class, CuotasJson.class},
+            discriminatorProperty = "tipo",
+            discriminatorMapping = {
+                    @DiscriminatorMapping(value = "DESCUENTO", schema = DescuentoJson.class),
+                    @DiscriminatorMapping(value = "CUOTAS", schema = CuotasJson.class)})
     public sealed interface BeneficioJson permits DescuentoJson, CuotasJson {
 
         /** Jackson toma los componentes del record; este método hay que marcarlo. */
@@ -101,15 +115,21 @@ public record RespuestaComparacion(ComercioJson comercio,
     }
 
     /** @param tope tope de reintegro en pesos, o null si no tiene */
-    public record DescuentoJson(BigDecimal porcentaje, BigDecimal tope) implements BeneficioJson {
+    public record DescuentoJson(@Schema(description = "Porcentaje de descuento", example = "15")
+                                BigDecimal porcentaje,
+                                @Schema(description = "Tope de reintegro en pesos; null si no tiene", example = "6000")
+                                BigDecimal tope) implements BeneficioJson {
         @Override
+        @Schema(allowableValues = "DESCUENTO", example = "DESCUENTO")
         public String tipo() {
             return "DESCUENTO";
         }
     }
 
-    public record CuotasJson(int cuotas) implements BeneficioJson {
+    public record CuotasJson(@Schema(description = "Cantidad de cuotas sin interés", example = "6")
+                             int cuotas) implements BeneficioJson {
         @Override
+        @Schema(allowableValues = "CUOTAS", example = "CUOTAS")
         public String tipo() {
             return "CUOTAS";
         }
