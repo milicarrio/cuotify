@@ -1,0 +1,40 @@
+# Cuotify con PostgreSQL: `docker compose up --build`, y la API queda en
+# http://localhost:8080/api/comparaciones
+#
+# Las credenciales son solo para desarrollo local: la base no se publica fuera de
+# esta máquina (127.0.0.1) y los datos son de ejemplo.
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: cuotify
+      POSTGRES_USER: cuotify
+      POSTGRES_PASSWORD: cuotify
+    ports:
+      # Para conectarse desde la máquina con un cliente SQL. Solo localhost.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Postgres 18 guarda los datos en una subcarpeta por versión, dentro de esta.
+      - datos-postgres:/var/lib/postgresql
+    healthcheck:
+      # La app espera a que la base acepte conexiones, no solo a que el contenedor exista.
+      test: ["CMD-SHELL", "pg_isready -U cuotify -d cuotify"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      # Adentro de compose, la base se llama "db", no "localhost".
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/cuotify
+    ports:
+      - "8080:8080"
+
+volumes:
+  datos-postgres:

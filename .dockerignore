@@ -1,0 +1,11 @@
+# Lo que no se manda a Docker al construir la imagen: compilados locales,
+# configuración de editores y archivos que no tienen que terminar en una imagen.
+target/
+.git/
+.github/
+.idea/
+.vscode/
+.claude/
+*.iml
+CLAUDE.md
+.env

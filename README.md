@@ -27,19 +27,29 @@ y no un número fijo en el código.
 
 ## Estado
 
-Funciona como API REST con Spring Boot. Por ahora los datos salen de archivos CSV
-cargados en memoria; la base de datos viene después: ver
-[hoja de ruta](#hoja-de-ruta).
+Funciona como API REST con Spring Boot. Los datos pueden salir de archivos CSV
+cargados en memoria o de PostgreSQL; la API responde lo mismo con cualquiera de
+los dos.
 
 ## Cómo correrlo
 
-Requisito: Java 21 o superior. No hace falta instalar Maven: el proyecto trae el
-Maven Wrapper, que descarga la versión correcta la primera vez.
+**Con Docker** (PostgreSQL y la app, sin instalar nada más):
+
+```sh
+docker compose up --build
+```
+
+**Solo con Java 21**, con los datos de los CSV y sin base de datos. No hace falta
+instalar Maven: el proyecto trae el Maven Wrapper.
 
 ```sh
 ./mvnw spring-boot:run        # Linux / macOS (en Windows: .\mvnw.cmd spring-boot:run)
-./mvnw test                   # solo los tests
+./mvnw test                   # los tests
 ```
+
+Los tests contra PostgreSQL usan [Testcontainers](https://testcontainers.com/):
+levantan un Postgres real en un contenedor. Sin Docker andando se saltean en la
+máquina local; en el CI corren siempre.
 
 Con la app levantada:
 
@@ -95,6 +105,7 @@ com.cuotify
 ├── aplicacion/       casos de uso e interfaces de los repositorios
 └── infraestructura/
     ├── csv/          lectura de CSV y repositorios en memoria
+    ├── jpa/          entidades JPA y repositorios sobre PostgreSQL
     ├── config/       arma la aplicación: qué implementación usa cada interfaz
     └── web/          API REST: controlador, JSON y errores
 ```
@@ -102,6 +113,10 @@ com.cuotify
 Spring Boot solo aparece en `infraestructura` (y en `CuotifyApplication`, el
 punto de entrada). El caso de uso no tiene anotaciones: `config/` lo construye
 con `new`, igual que sus tests.
+
+Las interfaces de repositorio tienen dos implementaciones: `csv/` por defecto y
+`jpa/` con el perfil `postgres`. Se cambia una por otra con una variable de
+entorno, sin tocar el dominio ni el caso de uso.
 
 Las dependencias apuntan hacia adentro: `infraestructura` → `aplicacion` →
 `dominio`. El dominio y los casos de uso son Java puro: no conocen la
@@ -147,9 +162,9 @@ llegan al mismo número, el test prueba algo de verdad.
 
 **Los casos de uso hablan con interfaces, no con archivos.** `CompararMediosDePago`
 pide comercios, medios de pago y beneficios a través de interfaces de repositorio
-definidas en `aplicacion`. Hoy las implementa la infraestructura con CSV cargados en
-memoria; cuando llegue PostgreSQL, se agrega otra implementación y el caso de uso
-no cambia. "Hoy" sale de un `Clock` inyectado, para que los tests fijen la fecha.
+definidas en `aplicacion`. Las implementa la infraestructura dos veces, con CSV
+en memoria y con PostgreSQL, y el caso de uso no se enteró: cuando se agregó la
+base, no cambió ni una línea de él ni del dominio. "Hoy" sale de un `Clock` inyectado, para que los tests fijen la fecha.
 
 **La carga de CSV es todo o nada.** Si una línea tiene errores no se carga ninguna,
 porque una promo salteada en silencio terminaría en una recomendación equivocada.
@@ -161,6 +176,23 @@ validan los constructores del dominio, y el lector solo agrega el número de lí
 comercio o medio de pago que no está en los catálogos (por ejemplo, `narnaja-x`)
 frena el arranque con el archivo y la línea. Es el equivalente de una foreign key:
 sin esa validación, la promo se cargaría y no se aplicaría nunca.
+
+**JPA sin tocar el dominio.** JPA necesita clases con constructor vacío y campos
+que pueda completar por reflexión; el dominio son records inmutables. En vez de
+adaptar el dominio a JPA, las entidades son clases aparte en `jpa/`, y cada una
+sabe convertirse a su record. Los dos tipos de beneficio comparten una tabla
+(herencia `SINGLE_TABLE`), y un `@EntityGraph` trae los días en la misma consulta
+para evitar el problema N+1.
+
+**El esquema lo maneja Flyway, no Hibernate.** Las tablas salen de scripts SQL
+versionados en [`db/migration`](src/main/resources/db/migration), que quedan en
+git como el resto del código. Hibernate solo valida al arrancar que las entidades
+coincidan con las tablas. Las reglas del dominio se repiten como `CHECK` y foreign
+keys: la base puede recibir datos por caminos que no pasan por Java, y no debe
+aceptar un beneficio que el dominio rechazaría.
+
+**Los tests usan el mismo Postgres que producción.** Con Testcontainers, no con
+una base en memoria que lo imita: un test que pasa en H2 puede fallar en Postgres.
 
 **La API no expone el dominio.** El JSON sale de records propios de la capa web,
 así el dominio puede cambiar sin romper a quien consume la API. Convertir un
@@ -213,7 +245,7 @@ son inventados: no son promociones reales.
 
 - [x] Integración continua con GitHub Actions
 - [x] API REST con Spring Boot
-- [ ] Persistencia en PostgreSQL, con Docker
+- [x] Persistencia en PostgreSQL, con Docker
 
 Fuera de alcance por ahora: promociones combinadas (por ejemplo, descuento más
 cuotas) y montos mínimos de compra.
