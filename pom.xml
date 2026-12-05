@@ -41,6 +41,13 @@
             <version>${springdoc.version}</version>
         </dependency>
 
+        <!-- Actuator: /actuator/health, para que la plataforma de hosting sepa si la
+             app está viva. Solo se expone ese endpoint (ver application.properties). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
         <!-- Persistencia en PostgreSQL (perfil "postgres"): JPA con Hibernate,
              migraciones con Flyway y el driver JDBC. -->
         <dependency>

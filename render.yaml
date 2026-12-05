@@ -1,0 +1,19 @@
+# Despliegue en Render (https://render.com), como código: Render lee este archivo
+# del repo y crea el servicio (lo que llama un "Blueprint").
+# Referencia: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: cuotify
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # Plan gratis: 512 MB y 0,1 CPU; se duerme a los 15 minutos sin visitas.
+    plan: free
+    # Virginia: de las regiones de Render, de las más cercanas a Argentina.
+    region: virginia
+    # Render no le manda tráfico a una versión nueva hasta que esto responda 2xx;
+    # si no responde, sigue sirviendo la anterior.
+    healthCheckPath: /actuator/health
+    # Despliegue continuo: cada push a main, pero solo si el CI pasó.
+    branch: main
+    autoDeployTrigger: checksPass

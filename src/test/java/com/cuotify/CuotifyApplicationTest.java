@@ -90,6 +90,17 @@ class CuotifyApplicationTest {
     }
 
     @Test
+    @DisplayName("el health check responde UP, sin detalles, y el resto de Actuator no se expone")
+    void healthCheck() throws Exception {
+        mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist());
+        mvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/configprops")).andExpect(status().isNotFound());
+    }
+
+    @Test
     @DisplayName("si un beneficio apunta a un medio que no está en el catálogo, la app no arranca y dice dónde")
     void noArrancaConReferenciasRotas() {
         var app = new SpringApplicationBuilder(CuotifyApplication.class).web(WebApplicationType.NONE);
