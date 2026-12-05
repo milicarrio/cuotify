@@ -42,8 +42,11 @@
             </label>
         </details>
 
-        <button type="submit">Comparar</button>
+        <button id="comparar" type="submit" disabled>Comparar</button>
     </form>
+
+    <!-- role="status": los lectores de pantalla anuncian el cambio de texto. -->
+    <p id="estado" class="nota" role="status">Cargando datos de la API…</p>
 
     <section id="errores" class="errores" hidden></section>
     <ol id="resultados" class="resultados"></ol>

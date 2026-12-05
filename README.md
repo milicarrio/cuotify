@@ -15,7 +15,7 @@ medios de pago me conviene pagar?**
   documentada, para probarla con "Try it out".
 
 Está en el plan gratis de Render, que apaga la app después de 15 minutos sin
-visitas: **la primera visita puede tardar cerca de un minuto** mientras arranca.
+visitas: **la primera carga puede tardar unos 30 segundos** mientras arranca.
 Las siguientes son inmediatas. Los datos son de ejemplo, inventados.
 
 ## El problema

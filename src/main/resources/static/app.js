@@ -68,6 +68,14 @@ async function cargarCatalogos() {
     const hoy = new Date();
     hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
     $("fecha").value = hoy.toISOString().slice(0, 10);
+
+    $("comparar").disabled = false;
+}
+
+/** Mensaje mientras se espera a la API; sin texto, se oculta. */
+function estado(texto) {
+    $("estado").textContent = texto ?? "";
+    $("estado").hidden = !texto;
 }
 
 // --- Consulta y resultado -----------------------------------------------------
@@ -86,8 +94,20 @@ async function comparar(evento) {
     for (const medio of medios) parametros.append("medios", medio);
     if ($("tasa").value) parametros.set("tasa", $("tasa").value);
 
-    const respuesta = await fetch("/api/comparaciones?" + parametros);
-    const cuerpo = await respuesta.json();
+    $("comparar").disabled = true;
+    estado("Consultando la API…");
+    let respuesta, cuerpo;
+    try {
+        respuesta = await fetch("/api/comparaciones?" + parametros);
+        cuerpo = await respuesta.json();
+    } catch (e) {
+        // Sin conexión, o una respuesta que no es JSON.
+        mostrarErrores([`No se pudo consultar la API (${e.message})`]);
+        return;
+    } finally {
+        estado();
+        $("comparar").disabled = false;
+    }
     if (respuesta.ok) {
         mostrarResultados(cuerpo);
     } else {
@@ -135,4 +155,6 @@ function describirAlcance(alcance) {
 }
 
 $("formulario").addEventListener("submit", comparar);
-cargarCatalogos().catch((e) => mostrarErrores([e.message]));
+cargarCatalogos()
+    .catch((e) => mostrarErrores([e.message]))
+    .finally(() => estado());
