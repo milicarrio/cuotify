@@ -27,8 +27,8 @@ y no un número fijo en el código.
 
 ## Estado
 
-El núcleo de dominio está terminado y testeado, con carga de beneficios desde CSV.
-Todavía no tiene una interfaz para usarlo (API o línea de comandos): ver
+Funciona como API REST con Spring Boot. Por ahora los datos salen de archivos CSV
+cargados en memoria; la base de datos viene después: ver
 [hoja de ruta](#hoja-de-ruta).
 
 ## Cómo correrlo
@@ -37,8 +37,52 @@ Requisito: Java 21 o superior. No hace falta instalar Maven: el proyecto trae el
 Maven Wrapper, que descarga la versión correcta la primera vez.
 
 ```sh
-./mvnw test        # Linux / macOS
-.\mvnw.cmd test    # Windows
+./mvnw spring-boot:run        # Linux / macOS (en Windows: .\mvnw.cmd spring-boot:run)
+./mvnw test                   # solo los tests
+```
+
+Con la app levantada:
+
+```sh
+curl "http://localhost:8080/api/comparaciones?comercio=carrefour&monto=60000&medios=naranja-x,mercado-pago,galicia&fecha=2026-12-09"
+```
+
+## API
+
+`GET /api/comparaciones`
+
+| Parámetro | Obligatorio | Ejemplo | |
+|---|---|---|---|
+| `comercio` | sí | `carrefour` | id del catálogo de comercios |
+| `monto` | sí | `60000` | con punto decimal |
+| `medios` | sí | `naranja-x,mercado-pago` | ids de los medios de pago del usuario |
+| `fecha` | no | `2026-12-09` | ISO 8601; por defecto, hoy en hora de Córdoba |
+| `tasa` | no | `4` | porcentaje mensual; por defecto, `cuotify.tasa-mensual` |
+
+Respuesta (resumida), del medio más conveniente al menos conveniente:
+
+```json
+{
+  "comercio": { "id": "carrefour", "nombre": "Carrefour", "rubro": "Supermercado" },
+  "monto": 60000, "fecha": "2026-12-09", "tasaMensual": 4,
+  "resultados": [
+    { "medioDePago": { "id": "mercado-pago", "nombre": "Mercado Pago", "tipo": "BILLETERA_VIRTUAL" },
+      "ahorro": 9000.00, "costoEnPesosDeHoy": 51000.00,
+      "beneficio": { "tipo": "DESCUENTO", "porcentaje": 15, "tope": null } },
+    { "medioDePago": { "id": "naranja-x", "nombre": "Naranja X", "tipo": "TARJETA_CREDITO" },
+      "ahorro": 7578.63, "costoEnPesosDeHoy": 52421.37,
+      "beneficio": { "tipo": "CUOTAS", "cuotas": 6 } }
+  ]
+}
+```
+
+Los errores responden 400 con [`ProblemDetail`](https://www.rfc-editor.org/rfc/rfc9457)
+y listan todos los problemas juntos:
+
+```json
+{ "status": 400, "title": "Consulta inválida",
+  "detail": "comercio \"jumbo\" desconocido; medio de pago \"uala\" desconocido",
+  "errores": ["comercio \"jumbo\" desconocido", "medio de pago \"uala\" desconocido"] }
 ```
 
 ## Diseño
@@ -50,8 +94,14 @@ com.cuotify
 ├── dominio/          modelo y reglas de negocio, sin frameworks
 ├── aplicacion/       casos de uso e interfaces de los repositorios
 └── infraestructura/
-    └── csv/          lectura de CSV y repositorios en memoria
+    ├── csv/          lectura de CSV y repositorios en memoria
+    ├── config/       arma la aplicación: qué implementación usa cada interfaz
+    └── web/          API REST: controlador, JSON y errores
 ```
+
+Spring Boot solo aparece en `infraestructura` (y en `CuotifyApplication`, el
+punto de entrada). El caso de uso no tiene anotaciones: `config/` lo construye
+con `new`, igual que sus tests.
 
 Las dependencias apuntan hacia adentro: `infraestructura` → `aplicacion` →
 `dominio`. El dominio y los casos de uso son Java puro: no conocen la
@@ -69,8 +119,8 @@ como 0,1, y en cálculos de plata esos errores de redondeo se acumulan.
 inmutables: `BeneficioDescuento` (porcentaje con tope de reintegro opcional) y
 `BeneficioCuotas`. Como la jerarquía es cerrada, los `switch` sobre un `Beneficio`
 son exhaustivos y no necesitan `default`: si se agrega un tipo nuevo, el compilador
-marca cada lugar que no lo contempla. Eso pasa en dos lugares, el cálculo del ahorro
-y el desempate del comparador.
+marca cada lugar que no lo contempla. Eso pasa en tres lugares: el cálculo del
+ahorro, el desempate del comparador y la conversión a JSON.
 
 **Todo se mide en una sola escala: pesos de hoy.** `CalculadoraDeAhorro` convierte
 cualquier beneficio en su ahorro a valor presente. Supuesto: pagar de contado es
@@ -107,6 +157,27 @@ Se informan todos los errores juntos, cada uno con su número de línea, para
 corregirlos de una vez. Las reglas de negocio no se repiten en el lector: las
 validan los constructores del dominio, y el lector solo agrega el número de línea.
 
+**Si los datos están mal, la aplicación no arranca.** Un beneficio que apunta a un
+comercio o medio de pago que no está en los catálogos (por ejemplo, `narnaja-x`)
+frena el arranque con el archivo y la línea. Es el equivalente de una foreign key:
+sin esa validación, la promo se cargaría y no se aplicaría nunca.
+
+**La API no expone el dominio.** El JSON sale de records propios de la capa web,
+así el dominio puede cambiar sin romper a quien consume la API. Convertir un
+`Beneficio` a JSON es un tercer `switch` exhaustivo: un tipo de beneficio nuevo no
+compila hasta tener su JSON.
+
+**Cada formato de fecha, para quien lo usa.** El CSV lo edita una persona, y usa
+`dd/mm/aaaa`. La API la consume un programa, y usa ISO 8601 (`2026-12-09`), que
+no es ambiguo y entiende cualquier lenguaje. Mostrarla linda es tarea de la
+pantalla, no de la API.
+
+**Un 400 es culpa de quien consulta; un 500, nuestra.** Solo los datos de la
+consulta que el dominio rechaza se informan como 400. Una
+`IllegalArgumentException` cualquiera no se convierte en 400, porque podría ser
+un error de programación: durante el desarrollo, un error de configuración de
+Spring salía como "consulta inválida", y un test cuida que no vuelva a pasar.
+
 ## Formato del CSV
 
 ```csv
@@ -140,9 +211,9 @@ son inventados: no son promociones reales.
 
 ## Hoja de ruta
 
-- [ ] API REST con Spring Boot
+- [x] Integración continua con GitHub Actions
+- [x] API REST con Spring Boot
 - [ ] Persistencia en PostgreSQL, con Docker
-- [ ] Integración continua con GitHub Actions
 
 Fuera de alcance por ahora: promociones combinadas (por ejemplo, descuento más
 cuotas) y montos mínimos de compra.

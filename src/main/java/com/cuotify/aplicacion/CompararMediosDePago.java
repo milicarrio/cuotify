@@ -50,7 +50,8 @@ public final class CompararMediosDePago {
     }
 
     /**
-     * @throws ConsultaInvalidaException si el comercio o algún medio de pago no existe
+     * @throws ConsultaInvalidaException si el comercio o algún medio de pago no existe,
+     *                                   o si el dominio rechaza el monto
      */
     public Comparacion ejecutar(ConsultaDeComparacion consulta) {
         Objects.requireNonNull(consulta, "la consulta no puede ser null");
@@ -76,7 +77,13 @@ public final class CompararMediosDePago {
 
         LocalDate fecha = consulta.fecha() != null ? consulta.fecha() : LocalDate.now(reloj);
         TasaMensual tasa = consulta.tasa() != null ? consulta.tasa() : tasaPorDefecto;
-        Compra compra = new Compra(comercio.orElseThrow(), consulta.monto(), fecha);
+        Compra compra;
+        try {
+            compra = new Compra(comercio.orElseThrow(), consulta.monto(), fecha);
+        } catch (IllegalArgumentException e) {
+            // El monto viene de quien consulta: si el dominio lo rechaza, la consulta es inválida.
+            throw new ConsultaInvalidaException(List.of(e.getMessage()));
+        }
 
         // El comparador es barato de crear y la tasa puede variar en cada consulta.
         List<ResultadoComparacion> resultados = new Comparador(new CalculadoraDeAhorro(tasa))

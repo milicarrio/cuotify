@@ -184,12 +184,13 @@ class CompararMediosDePagoTest {
         }
 
         @Test
-        @DisplayName("un monto no positivo lo rechaza el dominio")
+        @DisplayName("un monto no positivo lo rechaza el dominio, y llega como consulta inválida")
         void montoNoPositivo() {
             ConsultaDeComparacion montoCero = new ConsultaDeComparacion(
                     "carrefour", BigDecimal.ZERO, List.of("naranja-x"), null, null);
 
-            assertThrows(IllegalArgumentException.class, () -> casoDeUso(List.of()).ejecutar(montoCero));
+            var excepcion = assertThrows(ConsultaInvalidaException.class, () -> casoDeUso(List.of()).ejecutar(montoCero));
+            assertEquals(List.of("el monto debe ser mayor a cero"), excepcion.errores());
         }
     }
 }

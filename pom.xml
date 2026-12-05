@@ -4,6 +4,15 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
+    <!-- El parent de Spring Boot fija versiones compatibles entre sí de todas las
+         librerías que trae (Spring, Jackson, JUnit, Mockito...) y de los plugins. -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
+
     <groupId>com.cuotify</groupId>
     <artifactId>cuotify</artifactId>
     <version>0.1.0-SNAPSHOT</version>
@@ -11,17 +20,21 @@
     <description>Comparador de beneficios de tarjetas y billeteras para Cordoba</description>
 
     <properties>
-        <maven.compiler.release>21</maven.compiler.release>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <junit.version>5.11.4</junit.version>
+        <java.version>21</java.version>
         <archunit.version>1.5.1</archunit.version>
     </properties>
 
     <dependencies>
+        <!-- API REST: Spring MVC, Tomcat embebido y Jackson para el JSON. -->
         <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <version>${junit.version}</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+
+        <!-- Tests: JUnit, AssertJ, Mockito, MockMvc y @WebMvcTest. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- Tests de arquitectura: verifican qué paquete puede depender de cuál. -->
@@ -35,10 +48,10 @@
 
     <build>
         <plugins>
+            <!-- Arma un jar ejecutable con todo adentro: java -jar target/cuotify-....jar -->
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.2</version>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
         </plugins>
     </build>
