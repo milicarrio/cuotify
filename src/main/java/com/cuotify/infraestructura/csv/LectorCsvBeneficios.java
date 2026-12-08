@@ -13,6 +13,7 @@ import com.cuotify.dominio.BeneficioCuotas;
 import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Condiciones;
 import com.cuotify.dominio.Red;
+import com.cuotify.dominio.Relevamiento;
 import com.cuotify.dominio.TipoMedioDePago;
 import java.io.IOException;
 import java.io.Reader;
@@ -34,9 +35,9 @@ import java.util.Set;
  * Lee beneficios desde un CSV con este formato:
  *
  * <pre>
- * tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta
- * DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026
- * CUOTAS,carrefour,,galicia,VISA,TARJETA_CREDITO,,,6,,01/12/2026,31/12/2026
+ * tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado
+ * DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026,https://ejemplo.com/promos,28/11/2026
+ * CUOTAS,carrefour,,galicia,VISA,TARJETA_CREDITO,,,6,,01/12/2026,31/12/2026,,
  * </pre>
  *
  * <ul>
@@ -47,6 +48,9 @@ import java.util.Set;
  *       Las vacías no filtran; tiene que haber al menos una completa.</li>
  *   <li>{@code dias}: LUN, MAR, MIE, JUE, VIE, SAB, DOM separados por {@code |};
  *       vacío significa todos los días.</li>
+ *   <li>{@code fuente} (texto o URL, sin comas) y {@code relevado} (cuándo se
+ *       chequeó el dato) son opcionales ({@link Relevamiento}), y también las
+ *       columnas: un archivo sin ellas en el encabezado carga igual.</li>
  *   <li>Fechas en dd/mm/aaaa, con dos dígitos para día y mes.</li>
  *   <li>Decimales con punto.</li>
  * </ul>
@@ -60,6 +64,9 @@ public final class LectorCsvBeneficios {
 
     static final String ENCABEZADO =
             "tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta";
+
+    /** Al final, y opcionales: los archivos anteriores a estas columnas siguen cargando. */
+    static final String COLUMNAS_OPCIONALES = "fuente,relevado";
 
     /**
      * Dos reglas distintas, de dos lugares distintos:
@@ -122,7 +129,7 @@ public final class LectorCsvBeneficios {
      * @throws ArchivoCsvInvalidoException si hay al menos un error; no se carga nada
      */
     public List<Beneficio> leer(Reader reader) throws IOException {
-        return LectorCsv.leer(reader, ENCABEZADO, (campos, numeroDeLinea) -> parsear(campos));
+        return LectorCsv.leer(reader, ENCABEZADO, COLUMNAS_OPCIONALES, (campos, numeroDeLinea) -> parsear(campos));
     }
 
     private Beneficio parsear(String[] campos) {
@@ -138,6 +145,9 @@ public final class LectorCsvBeneficios {
                 dias(campos[9]),
                 fecha("desde", campos[10]),
                 fecha("hasta", campos[11]));
+        Relevamiento relevamiento = new Relevamiento(
+                campos[12].isEmpty() ? null : campos[12],
+                campos[13].isEmpty() ? null : fecha("relevado", campos[13]));
 
         return switch (tipo) {
             case "DESCUENTO" -> {
@@ -145,12 +155,13 @@ public final class LectorCsvBeneficios {
                 yield new BeneficioDescuento(
                         condiciones,
                         decimal("porcentaje", obligatorio("porcentaje", porcentaje)),
-                        tope.isEmpty() ? null : decimal("tope", tope));
+                        tope.isEmpty() ? null : decimal("tope", tope),
+                        relevamiento);
             }
             case "CUOTAS" -> {
                 vacio("porcentaje", porcentaje, tipo);
                 vacio("tope", tope, tipo);
-                yield new BeneficioCuotas(condiciones, entero("cuotas", obligatorio("cuotas", cuotas)));
+                yield new BeneficioCuotas(condiciones, entero("cuotas", obligatorio("cuotas", cuotas)), relevamiento);
             }
             default -> throw new IllegalArgumentException(
                     "tipo \"" + tipo + "\" desconocido, se espera DESCUENTO o CUOTAS");

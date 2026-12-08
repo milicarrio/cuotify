@@ -15,6 +15,7 @@ import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Emisor;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
+import com.cuotify.dominio.Relevamiento;
 import com.cuotify.dominio.TipoMedioDePago;
 import java.io.IOException;
 import java.io.StringReader;
@@ -135,6 +136,9 @@ class LectorCsvBeneficiosTest {
             List<Beneficio> beneficios = lector.leer(ejemplo);
 
             assertEquals(6, beneficios.size());
+            // Los datos son inventados, y la fuente lo dice: ninguna apunta a una promo real.
+            assertTrue(beneficios.stream().map(Beneficio::relevamiento)
+                    .allMatch(r -> r.fuente() == null || r.fuente().equals("ejemplo ficticio")));
         }
     }
 
@@ -206,6 +210,70 @@ class LectorCsvBeneficiosTest {
         @DisplayName("acepta el 29 de febrero en un año bisiesto")
         void aceptaBisiesto() throws IOException {
             assertEquals(1, leer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,,,,6,,29/02/2028,01/03/2028").size());
+        }
+    }
+
+    @Nested
+    @DisplayName("fuente y fecha de relevamiento")
+    class FuenteYRelevamiento {
+
+        private static final String CON_RELEVAMIENTO =
+                ENCABEZADO + "," + LectorCsvBeneficios.COLUMNAS_OPCIONALES;
+
+        private Relevamiento relevamientoDe(String linea) throws IOException {
+            return leer(CON_RELEVAMIENTO, linea).get(0).relevamiento();
+        }
+
+        @Test
+        @DisplayName("lee la fuente y la fecha")
+        void leeAmbas() throws IOException {
+            assertEquals(new Relevamiento("https://ejemplo.com/promos", LocalDate.of(2026, 11, 28)), relevamientoDe(
+                    "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,https://ejemplo.com/promos,28/11/2026"));
+        }
+
+        @Test
+        @DisplayName("cada una es opcional, y vacías dan SIN_DATOS")
+        void opcionales() throws IOException {
+            assertEquals(new Relevamiento("folleto del súper", null), relevamientoDe(
+                    "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,folleto del súper,"));
+            assertEquals(new Relevamiento(null, LocalDate.of(2026, 11, 28)), relevamientoDe(
+                    "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,,28/11/2026"));
+            assertEquals(Relevamiento.SIN_DATOS, relevamientoDe(
+                    "DESCUENTO,carrefour,naranja-x,,,,30,,,,01/12/2026,31/12/2026,,"));
+        }
+
+        @Test
+        @DisplayName("un archivo sin esas columnas en el encabezado carga igual, sin datos de relevamiento")
+        void archivoSinLasColumnas() throws IOException {
+            List<Beneficio> beneficios = leer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026");
+
+            assertEquals(Relevamiento.SIN_DATOS, beneficios.get(0).relevamiento());
+        }
+
+        @Test
+        @DisplayName("con el encabezado viejo, una línea con las columnas nuevas es un error")
+        void encabezadoViejoLineaNueva() {
+            assertEquals(List.of("línea 2: se esperan 12 columnas y hay 14 "
+                            + "(¿una coma de más, o un decimal con coma en vez de punto?)"),
+                    erroresAlLeer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,ejemplo,"));
+        }
+
+        @Test
+        @DisplayName("la fecha de relevamiento tiene el mismo formato que las demás")
+        void fechaInvalida() {
+            assertEquals(List.of("línea 2: fecha relevado \"2026-11-28\" inválida, se espera dd/mm/aaaa"),
+                    erroresAlLeer(CON_RELEVAMIENTO,
+                            "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,,2026-11-28"));
+        }
+
+        @Test
+        @DisplayName("una fuente con comas se informa como columnas de más")
+        void fuenteConComas() {
+            List<String> errores = erroresAlLeer(CON_RELEVAMIENTO,
+                    "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,web del banco, sección promos,");
+
+            assertEquals(1, errores.size());
+            assertTrue(errores.get(0).startsWith("línea 2: se esperan 14 columnas y hay 15"), errores.get(0));
         }
     }
 
@@ -367,6 +435,8 @@ class LectorCsvBeneficiosTest {
 
             assertEquals(1, errores.size());
             assertTrue(errores.get(0).startsWith("línea 1: encabezado inesperado"));
+            assertTrue(errores.get(0).endsWith("(las últimas columnas, fuente,relevado, son opcionales)"),
+                    errores.get(0));
         }
 
         @Test

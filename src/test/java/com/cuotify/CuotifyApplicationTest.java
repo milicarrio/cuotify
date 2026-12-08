@@ -70,6 +70,20 @@ class CuotifyApplicationTest {
     }
 
     @Test
+    @DisplayName("de punta a punta: fuente y fecha de relevamiento, con los datos que se conocen")
+    void relevamiento() throws Exception {
+        // Carrefour tiene fuente y fecha; la promo del Galicia en Cordiez, solo fuente;
+        // la de crédito Visa, ninguna.
+        mvc.perform(get("/api/comparaciones?comercio=carrefour&monto=60000&medios=mercado-pago&fecha=2026-12-09"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fuente").value("ejemplo ficticio"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fecha").value("2026-11-28"));
+        mvc.perform(get("/api/comparaciones?comercio=cordiez&monto=10000&medios=galicia,naranja-x&fecha=2026-12-10"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fuente").value("ejemplo ficticio"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fecha").doesNotExist())
+                .andExpect(jsonPath("$.resultados[1].beneficio.relevamiento").doesNotExist());
+    }
+
+    @Test
     @DisplayName("de punta a punta: los catálogos salen de los CSV de ejemplo")
     void catalogos() throws Exception {
         mvc.perform(get("/api/comercios")).andExpect(jsonPath("$.length()").value(2));

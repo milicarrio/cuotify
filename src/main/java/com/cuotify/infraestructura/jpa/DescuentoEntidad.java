@@ -22,6 +22,6 @@ class DescuentoEntidad extends BeneficioEntidad {
 
     @Override
     Beneficio aDominio() {
-        return new BeneficioDescuento(condiciones(), porcentaje, tope);
+        return new BeneficioDescuento(condiciones(), porcentaje, tope, relevamiento());
     }
 }

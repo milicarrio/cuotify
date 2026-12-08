@@ -13,6 +13,9 @@ public sealed interface Beneficio permits BeneficioDescuento, BeneficioCuotas {
     /** Comercio, medio de pago, días y vigencia en que el beneficio se puede usar. */
     Condiciones condiciones();
 
+    /** De dónde salió el dato y cuándo se chequeó; {@link Relevamiento#SIN_DATOS} si no se sabe. */
+    Relevamiento relevamiento();
+
     /** Indica si este beneficio se puede usar en la compra dada con el medio de pago dado. */
     default boolean aplicaA(Compra compra, MedioDePago medioDePago) {
         return condiciones().aplicaA(compra, medioDePago);

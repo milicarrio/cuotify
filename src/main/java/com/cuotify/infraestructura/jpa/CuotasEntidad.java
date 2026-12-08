@@ -18,6 +18,6 @@ class CuotasEntidad extends BeneficioEntidad {
 
     @Override
     Beneficio aDominio() {
-        return new BeneficioCuotas(condiciones(), cuotas);
+        return new BeneficioCuotas(condiciones(), cuotas, relevamiento());
     }
 }

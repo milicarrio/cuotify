@@ -21,6 +21,7 @@ import com.cuotify.dominio.Condiciones;
 import com.cuotify.dominio.Emisor;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
+import com.cuotify.dominio.Relevamiento;
 import com.cuotify.dominio.TipoMedioDePago;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -113,13 +114,14 @@ class PostgresTest {
             // "30.00" y no "30": la columna es NUMERIC(5,2) y la base devuelve dos
             // decimales. BigDecimal.equals distingue 30 de 30.00 (compareTo no), y
             // los records comparan con equals. Para los cálculos da lo mismo.
+            var ficticio = new Relevamiento("ejemplo ficticio", LocalDate.of(2026, 11, 28));
             Set<Object> esperados = Set.of(
                     new BeneficioDescuento(new Condiciones("carrefour", Alcance.delMedio("naranja-x"), EnumSet.of(DayOfWeek.WEDNESDAY),
-                            DICIEMBRE_1, DICIEMBRE_31), new BigDecimal("30.00"), new BigDecimal("6000")),
+                            DICIEMBRE_1, DICIEMBRE_31), new BigDecimal("30.00"), new BigDecimal("6000"), ficticio),
                     new BeneficioDescuento(new Condiciones("carrefour", Alcance.delMedio("mercado-pago"), null,
-                            DICIEMBRE_1, DICIEMBRE_31), new BigDecimal("15.00"), null),
+                            DICIEMBRE_1, DICIEMBRE_31), new BigDecimal("15.00"), null, ficticio),
                     new BeneficioCuotas(new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null,
-                            DICIEMBRE_1, DICIEMBRE_31), 6));
+                            DICIEMBRE_1, DICIEMBRE_31), 6, ficticio));
 
             assertEquals(esperados, Set.copyOf(beneficios.delComercio("carrefour")));
             assertEquals(List.of(), beneficios.delComercio("jumbo"));
@@ -160,6 +162,19 @@ class PostgresTest {
                 .andExpect(jsonPath("$.resultados[2].beneficio.cuotas").value(3))
                 .andExpect(jsonPath("$.resultados[2].beneficio.alcance.red").value("VISA"))
                 .andExpect(jsonPath("$.resultados[2].beneficio.alcance.tipoMedio").value("TARJETA_CREDITO"));
+    }
+
+    @Test
+    @DisplayName("de punta a punta: fuente y fecha de relevamiento, igual que con los CSV")
+    void relevamiento() throws Exception {
+        // Los mismos valores que CuotifyApplicationTest. Los datos salen de la V4.
+        mvc.perform(get("/api/comparaciones?comercio=carrefour&monto=60000&medios=mercado-pago&fecha=2026-12-09"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fuente").value("ejemplo ficticio"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fecha").value("2026-11-28"));
+        mvc.perform(get("/api/comparaciones?comercio=cordiez&monto=10000&medios=galicia,naranja-x&fecha=2026-12-10"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fuente").value("ejemplo ficticio"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fecha").doesNotExist())
+                .andExpect(jsonPath("$.resultados[1].beneficio.relevamiento").doesNotExist());
     }
 
     @Nested
@@ -222,6 +237,18 @@ class PostgresTest {
             assertThrows(DataIntegrityViolationException.class, () -> jdbc.sql(
                     "INSERT INTO medio_de_pago (id, nombre, tipo, emisor_id, red) "
                             + "VALUES ('mp-2', 'MP 2', 'BILLETERA_VIRTUAL', 'mercado-pago', 'VISA')").update());
+        }
+
+        @Test
+        @DisplayName("una fuente en blanco: si no se sabe, va NULL")
+        void fuenteEnBlanco() {
+            for (String fuente : List.of("", "   ", "\t")) {
+                assertThrows(DataIntegrityViolationException.class, () -> jdbc.sql(
+                                "INSERT INTO beneficio (tipo, comercio_id, medio_de_pago_id, cuotas, vigencia_desde, "
+                                        + "vigencia_hasta, fuente) "
+                                        + "VALUES ('CUOTAS', 'carrefour', 'naranja-x', 6, '2026-12-01', '2026-12-31', ?)")
+                        .param(fuente).update(), "fuente \"" + fuente + "\"");
+            }
         }
     }
 }

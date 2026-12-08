@@ -132,8 +132,38 @@ function mostrarResultados(comparacion) {
             elemento("div", `Ahorrás ${pesos.format(r.ahorro)}`, "ahorro"),
             elemento("div", `Te cuesta ${pesos.format(r.costoEnPesosDeHoy)} en pesos de hoy`, "detalle"),
             elemento("div", describir(r.beneficio), "detalle"));
+        if (r.beneficio?.relevamiento) item.append(describirRelevamiento(r.beneficio.relevamiento));
         return item;
     }));
+}
+
+/** "Fuente: ... · relevado el 28/11/2026". La API omite los datos que no conoce. */
+function describirRelevamiento({ fuente, fecha }) {
+    const linea = elemento("div", undefined, "detalle relevamiento");
+    if (fuente) linea.append("Fuente: ", enlaceSiEsWeb(fuente));
+    if (fuente && fecha) linea.append(" · ");
+    if (fecha) linea.append(`relevado el ${fecha.split("-").reverse().join("/")}`);
+    return linea;
+}
+
+/**
+ * Un link solo si la fuente es una dirección web. Un href con otro esquema, como
+ * "javascript:...", ejecutaría código al hacer clic: por eso se mira el protocolo
+ * ya interpretado por URL, y no si el texto "empieza con http".
+ */
+function enlaceSiEsWeb(fuente) {
+    let url;
+    try {
+        url = new URL(fuente);
+    } catch {
+        return fuente;  // texto libre, como "folleto del súper"
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return fuente;
+    const enlace = elemento("a", fuente);
+    enlace.href = url.href;
+    enlace.rel = "noopener noreferrer";
+    enlace.target = "_blank";
+    return enlace;
 }
 
 function describir(beneficio) {

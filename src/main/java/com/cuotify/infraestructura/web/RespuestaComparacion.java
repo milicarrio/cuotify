@@ -8,6 +8,7 @@ import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
+import com.cuotify.dominio.Relevamiento;
 import com.cuotify.dominio.ResultadoComparacion;
 import com.cuotify.dominio.TipoMedioDePago;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -91,6 +92,24 @@ public record RespuestaComparacion(ComercioJson comercio,
     }
 
     /**
+     * De dónde salió el dato del beneficio y cuándo se chequeó. Solo aparecen los
+     * datos que se conocen; si no se conoce ninguno, el beneficio no trae este objeto.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "De dónde salió el dato y cuándo se chequeó (no es la vigencia). "
+            + "Solo aparecen los datos que se conocen.",
+            example = "{\"fuente\": \"https://ejemplo.com/promos\", \"fecha\": \"2026-11-28\"}")
+    public record RelevamientoJson(@Schema(description = "Texto o URL de donde salió el dato")
+                                   String fuente,
+                                   @Schema(description = "Cuándo se chequeó por última vez")
+                                   LocalDate fecha) {
+        /** Null si no hay ningún dato: así el beneficio no trae un objeto vacío. */
+        static RelevamientoJson de(Relevamiento relevamiento) {
+            return relevamiento.tieneDatos() ? new RelevamientoJson(relevamiento.fuente(), relevamiento.fecha()) : null;
+        }
+    }
+
+    /**
      * @param ahorro            en pesos de hoy
      * @param costoEnPesosDeHoy lo que cuesta la compra con este medio, en pesos de hoy
      * @param beneficio         el que se usaría, o null si el medio no tiene ninguno
@@ -131,13 +150,17 @@ public record RespuestaComparacion(ComercioJson comercio,
 
         AlcanceJson alcance();
 
+        RelevamientoJson relevamiento();
+
         /** Tercer switch exhaustivo sobre Beneficio: un tipo nuevo no compila hasta tener su JSON. */
         static BeneficioJson de(Beneficio beneficio) {
             AlcanceJson alcance = AlcanceJson.de(beneficio.condiciones().alcance());
+            RelevamientoJson relevamiento = RelevamientoJson.de(beneficio.relevamiento());
             return switch (beneficio) {
                 case BeneficioDescuento descuento -> new DescuentoJson(
-                        sinCerosDeMas(descuento.porcentajeDescuento()), descuento.topeReintegro(), alcance);
-                case BeneficioCuotas cuotas -> new CuotasJson(cuotas.cantidadCuotas(), alcance);
+                        sinCerosDeMas(descuento.porcentajeDescuento()), descuento.topeReintegro(), alcance,
+                        relevamiento);
+                case BeneficioCuotas cuotas -> new CuotasJson(cuotas.cantidadCuotas(), alcance, relevamiento);
             };
         }
     }
@@ -147,7 +170,9 @@ public record RespuestaComparacion(ComercioJson comercio,
                                 BigDecimal porcentaje,
                                 @Schema(description = "Tope de reintegro en pesos; null si no tiene", example = "6000")
                                 BigDecimal tope,
-                                AlcanceJson alcance) implements BeneficioJson {
+                                AlcanceJson alcance,
+                                @JsonInclude(JsonInclude.Include.NON_NULL)
+                                RelevamientoJson relevamiento) implements BeneficioJson {
         @Override
         @Schema(allowableValues = "DESCUENTO", example = "DESCUENTO")
         public String tipo() {
@@ -157,7 +182,9 @@ public record RespuestaComparacion(ComercioJson comercio,
 
     public record CuotasJson(@Schema(description = "Cantidad de cuotas sin interés", example = "6")
                              int cuotas,
-                             AlcanceJson alcance) implements BeneficioJson {
+                             AlcanceJson alcance,
+                             @JsonInclude(JsonInclude.Include.NON_NULL)
+                             RelevamientoJson relevamiento) implements BeneficioJson {
         @Override
         @Schema(allowableValues = "CUOTAS", example = "CUOTAS")
         public String tipo() {

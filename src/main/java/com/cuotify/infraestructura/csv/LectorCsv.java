@@ -18,7 +18,8 @@ import java.util.stream.Collectors;
  * línea en un objeto.
  *
  * <p>Formato: campos separados por coma, sin comillas (ningún campo de nuestros
- * archivos lleva comas), espacios alrededor de los campos ignorados.
+ * archivos lleva comas: un texto libre como la fuente de un beneficio tampoco
+ * puede tenerlas), espacios alrededor de los campos ignorados.
  */
 final class LectorCsv {
 
@@ -38,9 +39,24 @@ final class LectorCsv {
      * @throws ArchivoCsvInvalidoException si hay al menos un error; no se carga nada
      */
     static <T> List<T> leer(Reader reader, String encabezado, ParserDeLinea<T> parser) throws IOException {
+        return leer(reader, encabezado, "", parser);
+    }
+
+    /**
+     * Como {@link #leer(Reader, String, ParserDeLinea)}, con columnas opcionales al
+     * final: el archivo puede traer el encabezado sin ellas (los archivos de antes
+     * de que existieran siguen cargando) o con todas. En el primer caso el parser
+     * las recibe vacías, así que siempre ve la misma cantidad de campos.
+     *
+     * @param columnasOpcionales separadas por coma, por ejemplo {@code "fuente,relevado"}
+     */
+    static <T> List<T> leer(Reader reader, String encabezado, String columnasOpcionales,
+                            ParserDeLinea<T> parser) throws IOException {
         Objects.requireNonNull(reader, "el reader no puede ser null");
 
-        int columnas = encabezado.split(",", -1).length;
+        String encabezadoCompleto = columnasOpcionales.isEmpty() ? encabezado : encabezado + "," + columnasOpcionales;
+        int columnasEnTotal = encabezadoCompleto.split(",", -1).length;
+        int columnas = columnasEnTotal;
         BufferedReader lineas = new BufferedReader(reader);
         List<T> objetos = new ArrayList<>();
         List<String> errores = new ArrayList<>();
@@ -58,17 +74,25 @@ final class LectorCsv {
             }
 
             if (!encabezadoLeido) {
-                if (!linea.strip().equals(encabezado)) {
+                String leido = linea.strip();
+                if (leido.equals(encabezadoCompleto)) {
+                    columnas = columnasEnTotal;
+                } else if (leido.equals(encabezado)) {
+                    columnas = encabezado.split(",", -1).length;
+                } else {
                     // Sin el encabezado esperado no sabemos qué es cada columna: no tiene sentido seguir.
+                    String esperado = columnasOpcionales.isEmpty() ? "\"" + encabezado + "\""
+                            : "\"" + encabezadoCompleto + "\" (las últimas columnas, " + columnasOpcionales
+                                    + ", son opcionales)";
                     throw new ArchivoCsvInvalidoException(List.of(
-                            "línea " + numeroDeLinea + ": encabezado inesperado, se espera \"" + encabezado + "\""));
+                            "línea " + numeroDeLinea + ": encabezado inesperado, se espera " + esperado));
                 }
                 encabezadoLeido = true;
                 continue;
             }
 
             try {
-                objetos.add(parser.parsear(campos(linea, columnas), numeroDeLinea));
+                objetos.add(parser.parsear(campos(linea, columnas, columnasEnTotal), numeroDeLinea));
             } catch (IllegalArgumentException e) {
                 errores.add("línea " + numeroDeLinea + ": " + e.getMessage());
             }
@@ -83,16 +107,23 @@ final class LectorCsv {
         return List.copyOf(objetos);
     }
 
-    private static String[] campos(String linea, int columnas) {
+    /**
+     * @param columnas        las que tiene que tener la línea, según el encabezado del archivo
+     * @param columnasEnTotal las que recibe el parser: si el archivo no trae las
+     *                        opcionales, van vacías
+     */
+    private static String[] campos(String linea, int columnas, int columnasEnTotal) {
         // El -1 conserva las columnas vacías del final; sin él, "...,,," perdería columnas.
-        String[] campos = linea.split(",", -1);
-        if (campos.length != columnas) {
+        String[] leidos = linea.split(",", -1);
+        if (leidos.length != columnas) {
             throw new IllegalArgumentException(
-                    "se esperan " + columnas + " columnas y hay " + campos.length
+                    "se esperan " + columnas + " columnas y hay " + leidos.length
                             + " (¿una coma de más, o un decimal con coma en vez de punto?)");
         }
-        for (int i = 0; i < campos.length; i++) {
-            campos[i] = campos[i].strip();
+        String[] campos = new String[columnasEnTotal];
+        Arrays.fill(campos, "");
+        for (int i = 0; i < leidos.length; i++) {
+            campos[i] = leidos[i].strip();
         }
         return campos;
     }

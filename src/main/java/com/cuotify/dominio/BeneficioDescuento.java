@@ -10,15 +10,18 @@ import java.util.Objects;
  * @param condiciones         dónde y cuándo aplica
  * @param porcentajeDescuento porcentaje de descuento, entre 0 y 100
  * @param topeReintegro       máximo de pesos a reintegrar, o null si no tiene tope
+ * @param relevamiento        de dónde salió el dato y cuándo se chequeó
  */
 public record BeneficioDescuento(Condiciones condiciones,
                                  BigDecimal porcentajeDescuento,
-                                 BigDecimal topeReintegro) implements Beneficio {
+                                 BigDecimal topeReintegro,
+                                 Relevamiento relevamiento) implements Beneficio {
 
     private static final BigDecimal CIEN = new BigDecimal("100");
 
     public BeneficioDescuento {
         Objects.requireNonNull(condiciones, "las condiciones no pueden ser null");
+        Objects.requireNonNull(relevamiento, "el relevamiento no puede ser null: si no hay datos, va SIN_DATOS");
         Objects.requireNonNull(porcentajeDescuento, "el porcentaje no puede ser null");
         if (porcentajeDescuento.signum() < 0 || porcentajeDescuento.compareTo(CIEN) > 0) {
             throw new IllegalArgumentException("el porcentaje de descuento debe estar entre 0 y 100");
@@ -30,6 +33,11 @@ public record BeneficioDescuento(Condiciones condiciones,
             // Misma escala que el descuento calculado, así los montos son consistentes.
             topeReintegro = topeReintegro.setScale(2, RoundingMode.HALF_UP);
         }
+    }
+
+    /** Un descuento del que no se sabe la fuente ni la fecha de relevamiento. */
+    public BeneficioDescuento(Condiciones condiciones, BigDecimal porcentajeDescuento, BigDecimal topeReintegro) {
+        this(condiciones, porcentajeDescuento, topeReintegro, Relevamiento.SIN_DATOS);
     }
 
     /** Indica si el descuento tiene un tope de reintegro. */

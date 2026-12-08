@@ -17,6 +17,7 @@ import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Condiciones;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
+import com.cuotify.dominio.Relevamiento;
 import com.cuotify.dominio.TasaMensual;
 import com.cuotify.dominio.TipoMedioDePago;
 import java.math.BigDecimal;
@@ -59,7 +60,8 @@ class ComparacionControllerTest {
         CompararMediosDePago compararMediosDePago() {
             Map<String, MedioDePago> medios = Map.of(NARANJA.id(), NARANJA, MERCADO_PAGO.id(), MERCADO_PAGO);
             List<Beneficio> beneficios = List.of(
-                    new BeneficioDescuento(todoDiciembre(MERCADO_PAGO), new BigDecimal("10"), null),
+                    new BeneficioDescuento(todoDiciembre(MERCADO_PAGO), new BigDecimal("10"), null,
+                            new Relevamiento("https://ejemplo.com/promos", LocalDate.of(2026, 11, 28))),
                     new BeneficioCuotas(todoDiciembre(NARANJA), 6));
             ZoneId cordoba = ZoneId.of("America/Argentina/Cordoba");
 
@@ -116,6 +118,16 @@ class ComparacionControllerTest {
                     .andExpect(jsonPath("$.resultados[0].beneficio.alcance.medioDePagoId").value("naranja-x"))
                     .andExpect(jsonPath("$.resultados[0].beneficio.alcance.emisorId").doesNotExist())
                     .andExpect(jsonPath("$.resultados[0].beneficio.alcance.red").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("muestra de dónde salió el beneficio y cuándo se chequeó, y lo omite si no se sabe")
+        void relevamiento() throws Exception {
+            consultar("comercio=carrefour&monto=60000&medios=mercado-pago,naranja-x")
+                    .andExpect(jsonPath("$.resultados[1].beneficio.relevamiento.fuente")
+                            .value("https://ejemplo.com/promos"))
+                    .andExpect(jsonPath("$.resultados[1].beneficio.relevamiento.fecha").value("2026-11-28"))
+                    .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento").doesNotExist());
         }
 
         @Test

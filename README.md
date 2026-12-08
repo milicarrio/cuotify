@@ -104,7 +104,8 @@ Respuesta (resumida), del medio más conveniente al menos conveniente:
                        "emisorId": "mercado-pago", "red": null },
       "ahorro": 9000.00, "costoEnPesosDeHoy": 51000.00,
       "beneficio": { "tipo": "DESCUENTO", "porcentaje": 15, "tope": null,
-                     "alcance": { "medioDePagoId": "mercado-pago" } } },
+                     "alcance": { "medioDePagoId": "mercado-pago" },
+                     "relevamiento": { "fuente": "ejemplo ficticio", "fecha": "2026-11-28" } } },
     { "medioDePago": { "id": "naranja-x", "nombre": "Naranja X", "tipo": "TARJETA_CREDITO",
                        "emisorId": "naranja-x", "red": "VISA" },
       "ahorro": 7578.63, "costoEnPesosDeHoy": 52421.37,
@@ -118,6 +119,10 @@ Respuesta (resumida), del medio más conveniente al menos conveniente:
 filtran: `{ "medioDePagoId": "naranja-x" }` es una promo de esa tarjeta;
 `{ "emisorId": "galicia" }`, de todas las del Galicia;
 `{ "red": "VISA", "tipoMedio": "TARJETA_CREDITO" }`, de cualquier crédito Visa.
+
+`relevamiento` dice de dónde salió el dato de la promo (texto o URL) y cuándo se
+chequeó por última vez. No es la vigencia: sirve para saber qué tan confiable es
+la información. Trae solo lo que se conoce, y no aparece si no se conoce nada.
 
 Los errores responden 400 con [`ProblemDetail`](https://www.rfc-editor.org/rfc/rfc9457)
 y listan todos los problemas juntos:
@@ -278,6 +283,14 @@ devuelve está incompleto. Un test verifica que el contrato publicado coincida
 con el endpoint. Swagger UI queda prendido porque es un proyecto de
 portafolio; en un producto real se suele apagar en producción.
 
+**Lo que decide y lo que informa van separados.** Cada beneficio tiene sus
+`Condiciones` (a quién y cuándo aplica), que deciden el resultado, y un
+`Relevamiento` (de dónde salió el dato y cuándo se chequeó), que solo se muestra.
+Si estuvieran juntos, cualquier cambio en la fuente tocaría la clase que decide si
+una promo aplica. La ausencia de datos es `Relevamiento.SIN_DATOS`, nunca `null`.
+En la página, una fuente se vuelve link solo si es `http` o `https`: un
+`javascript:` cargado en un CSV se ejecutaría al hacer clic.
+
 **El arranque se midió con los recursos de producción.** El plan gratis de Render
 da 0,1 CPU y 512 MB. Con esos mismos límites en Docker
 (`--cpus=0.1 --memory=512m`), la app tardaba 217 segundos en responder. La imagen
@@ -297,10 +310,10 @@ interna.
 ## Formato del CSV
 
 ```csv
-tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta
-DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026
-DESCUENTO,cordiez,,galicia,,,20,4000,,JUE|VIE,01/12/2026,15/12/2026
-CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026
+tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado
+DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026
+DESCUENTO,cordiez,,galicia,,,20,4000,,JUE|VIE,01/12/2026,15/12/2026,ejemplo ficticio,
+CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026,,
 ```
 
 - `tipo` es `DESCUENTO` o `CUOTAS`. Las columnas que no corresponden al tipo quedan vacías.
@@ -308,6 +321,9 @@ CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026
   `emisor_id`, `red` y `tipo_medio`. Las vacías no filtran; al menos una va completa.
   En el ejemplo: una tarjeta, todas las del Galicia y cualquier crédito Visa.
 - `dias`: `LUN`, `MAR`, `MIE`, `JUE`, `VIE`, `SAB`, `DOM`, separados por `|`. Vacío significa todos los días.
+- `fuente` (texto o URL, **sin comas**) y `relevado` (cuándo se chequeó el dato)
+  son opcionales. También lo son las columnas: un archivo cuyo encabezado termina
+  en `hasta` carga igual, sin esos datos.
 - Fechas en `dd/mm/aaaa`, con dos dígitos para día y mes. La vigencia incluye las dos puntas.
 - Decimales con punto. Se ignoran las líneas en blanco y las que empiezan con `#`.
 

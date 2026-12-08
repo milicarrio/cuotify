@@ -56,6 +56,19 @@ class DocumentacionApiTest {
     }
 
     @Test
+    @DisplayName("los dos tipos de beneficio documentan el relevamiento: fuente y fecha")
+    void relevamiento() throws Exception {
+        String relevamiento = "#/components/schemas/RelevamientoJson";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.components.schemas.DescuentoJson.properties.relevamiento['$ref']")
+                        .value(relevamiento))
+                .andExpect(jsonPath("$.components.schemas.CuotasJson.properties.relevamiento['$ref']")
+                        .value(relevamiento))
+                .andExpect(jsonPath("$.components.schemas.RelevamientoJson.properties.fuente.type").value("string"))
+                .andExpect(jsonPath("$.components.schemas.RelevamientoJson.properties.fecha.format").value("date"));
+    }
+
+    @Test
     @DisplayName("/swagger-ui.html lleva a la página de Swagger UI")
     void swaggerUi() throws Exception {
         mvc.perform(get("/swagger-ui.html"))

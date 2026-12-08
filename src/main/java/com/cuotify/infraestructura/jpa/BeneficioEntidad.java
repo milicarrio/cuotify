@@ -4,6 +4,7 @@ import com.cuotify.dominio.Alcance;
 import com.cuotify.dominio.Beneficio;
 import com.cuotify.dominio.Condiciones;
 import com.cuotify.dominio.Red;
+import com.cuotify.dominio.Relevamiento;
 import com.cuotify.dominio.TipoMedioDePago;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -64,11 +65,19 @@ abstract class BeneficioEntidad {
     @Enumerated(EnumType.STRING)
     private Set<DayOfWeek> dias = new HashSet<>();
 
+    // De dónde salió el dato y cuándo se chequeó. NULL si no se sabe.
+    private String fuente;
+    private LocalDate relevadoEl;
+
     /** Para JPA. */
     protected BeneficioEntidad() {
     }
 
     abstract Beneficio aDominio();
+
+    protected Relevamiento relevamiento() {
+        return new Relevamiento(fuente, relevadoEl);
+    }
 
     protected Condiciones condiciones() {
         Set<DayOfWeek> copia = dias.isEmpty() ? EnumSet.noneOf(DayOfWeek.class) : EnumSet.copyOf(dias);
