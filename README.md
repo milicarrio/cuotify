@@ -16,7 +16,15 @@ medios de pago me conviene pagar?**
 
 Está en el plan gratis de Render, que apaga la app después de 15 minutos sin
 visitas: **la primera carga puede tardar unos 30 segundos** mientras arranca.
-Las siguientes son inmediatas. Los datos son de ejemplo, inventados.
+Las siguientes son inmediatas.
+
+Muestra **promociones reales** de supermercados de Córdoba, relevadas a mano en
+diciembre de 2026 desde las apps de Mercado Pago y Naranja X. Cada una dice de
+dónde salió y cuándo se chequeó, pero las promos cambian seguido: verificalas
+antes de pagar. Las condiciones que el modelo todavía no cubre (pagar con QR,
+compra mínima, productos seleccionados) están anotadas en
+[`beneficios-cordoba.csv`](src/main/resources/beneficios-cordoba.csv), y la promo
+que con eso daría un resultado engañoso no se carga.
 
 ## El problema
 
@@ -352,6 +360,18 @@ vacía en una billetera.
 
 Hay ejemplos completos en [`src/main/resources/`](src/main/resources/). Sus datos
 son inventados: no son promociones reales.
+
+Las promociones **reales** de Córdoba van en archivos aparte (`*-cordoba.csv`), que
+se usan con el perfil `cordoba`:
+
+```sh
+./mvnw spring-boot:run -Dspring-boot.run.profiles=cordoba
+```
+
+Están separadas a propósito: los tests usan los datos de ejemplo, cuyos números no
+cambian cuando una promo real vence. Los datos reales igual se verifican en el CI:
+un test arranca la app con el perfil `cordoba`, y como la app valida los CSV al
+arrancar, una promo mal cargada rompe el build antes de llegar a producción.
 
 ## Hoja de ruta
 

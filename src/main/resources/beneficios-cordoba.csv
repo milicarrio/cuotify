@@ -1,0 +1,51 @@
+# Promociones REALES de Córdoba, relevadas a mano (perfil "cordoba").
+# Cada una tiene que poder verificarse: completar siempre fuente y relevado.
+#
+# tipo: DESCUENTO (porcentaje y tope opcional) o CUOTAS (cantidad). Las columnas
+#       que no corresponden al tipo quedan vacías.
+# A qué medios aplica: un medio_de_pago_id puntual (solo), o una combinación de
+#       emisor_id, red (VISA, MASTERCARD, ...) y tipo_medio (TARJETA_CREDITO, ...).
+#       Las vacías no filtran; al menos una va completa.
+# dias: LUN|MAR|MIE|JUE|VIE|SAB|DOM; vacío = todos los días.
+# desde, hasta: vigencia, en dd/mm/aaaa, inclusive.
+# fuente: link o texto de donde salió, SIN COMAS. relevado: cuándo se chequeó.
+#
+# Si la promo tiene una condición que acá no entra (tope por mes, compra mínima,
+# solo con QR, ...), cargarla lo más parecido posible y anotar la condición en un
+# comentario arriba de la línea: es la lista de lo que el modelo todavía no cubre.
+tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado
+
+# --- Mercado Pago, con dinero disponible -------------------------------------------
+# Real: solo pagando con QR.
+DESCUENTO,makro,mercado-pago,,,,10,,,VIE|SAB,03/03/2026,31/12/2026,app Mercado Pago,08/12/2026
+# Real: solo pagando con QR. Acepta además otros medios dentro de Mercado Pago ("+15"), no relevados.
+DESCUENTO,la-anonima,mercado-pago,,,,15,,,LUN,14/10/2026,31/12/2026,app Mercado Pago,08/12/2026
+# Real: solo pagando con QR. Acepta además otros medios dentro de Mercado Pago ("+15"), no relevados.
+DESCUENTO,changomas,mercado-pago,,,,15,,,MAR,01/08/2026,31/12/2026,app Mercado Pago,08/12/2026
+# NO CARGADA hasta poder modelarla: es SOLO EN PRODUCTOS SELECCIONADOS, y calculada
+# sobre todo el ticket mostraría un ahorro mayor al real. Además: solo con QR y
+# compra mínima de $20.000.
+# DESCUENTO,carrefour,mercado-pago,,,,15,,,JUE,26/01/2026,31/12/2026,app Mercado Pago,08/12/2026
+
+# --- Naranja X ---------------------------------------------------------------------
+# En la app no figura desde cuándo valen: "desde" es la fecha del relevamiento.
+# Real: requiere Plan Turbo. La app no muestra tope.
+DESCUENTO,disco,,naranja-x,,,25,,,MAR,08/12/2026,31/12/2026,app Naranja X,08/12/2026
+# Real: requiere Plan Turbo. La app no muestra tope.
+DESCUENTO,vea,,naranja-x,,,25,,,MAR,08/12/2026,31/12/2026,app Naranja X,08/12/2026
+# Real: requiere Plan Turbo. La app no muestra tope.
+DESCUENTO,changomas,,naranja-x,,,25,,,MAR,08/12/2026,31/12/2026,app Naranja X,08/12/2026
+CUOTAS,carrefour,,naranja-x,,TARJETA_CREDITO,,,4,,08/12/2026,31/01/2027,app Naranja X,08/12/2026
+CUOTAS,makro,,naranja-x,,TARJETA_CREDITO,,,4,,08/12/2026,31/12/2026,app Naranja X,08/12/2026
+# Real: solo el 14, el 21 y el 28 de diciembre, que son lunes: "LUN" del 14 al 28
+# es exactamente eso. Viene junto con Plan Zeta; Cuotify no combina promos, así
+# que compara el 20% contra el Plan Zeta de abajo y se queda con el que más ahorra.
+DESCUENTO,la-anonima,,naranja-x,,TARJETA_CREDITO,20,,,LUN,14/12/2026,28/12/2026,app Naranja X,08/12/2026
+# Real: "hasta 12 cuotas"; se carga el máximo.
+CUOTAS,la-anonima,,naranja-x,,TARJETA_CREDITO,,,12,,08/12/2026,31/12/2026,app Naranja X,08/12/2026
+# Plan Zeta: al llegar el resumen se elige pagar en 1, 2 o 3 cuotas sin interés.
+# Se carga 3, la opción que más ahorra. Real: la elección es después de comprar.
+CUOTAS,vea,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026
+CUOTAS,carrefour,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026
+CUOTAS,makro,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026
+CUOTAS,la-anonima,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026

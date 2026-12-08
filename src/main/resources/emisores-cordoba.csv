@@ -1,0 +1,13 @@
+# Emisores de los medios de pago con promociones REALES (perfil "cordoba"):
+# bancos, fintechs y billeteras.
+#
+# id: corto, en minúsculas y con guiones. Lo usan los medios de pago (emisor_id)
+#     y las promos de "todas las tarjetas de este banco".
+# nombre: como se muestra en la página.
+#
+# Ejemplo (borrar el # para usarlo):
+# banco-x,Banco X
+id,nombre
+naranja-x,Naranja X
+mercado-pago,Mercado Pago
+

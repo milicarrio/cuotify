@@ -17,3 +17,8 @@ services:
     # Despliegue continuo: cada push a main, pero solo si el CI pasó.
     branch: main
     autoDeployTrigger: checksPass
+    envVars:
+      # Online se muestran las promociones reales de Córdoba (*-cordoba.csv); los
+      # datos de ejemplo quedan para los tests y para correrla en local.
+      - key: SPRING_PROFILES_ACTIVE
+        value: cordoba

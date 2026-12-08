@@ -1,0 +1,13 @@
+# Comercios de Córdoba con promociones REALES relevadas (perfil "cordoba").
+#
+# id: corto, en minúsculas y con guiones (por ejemplo, super-centro). Es el que
+#     usan los beneficios en comercio_id; no se puede repetir.
+# nombre: como se muestra en la página.
+# rubro: por ahora, Supermercado.
+id,nombre,rubro
+carrefour,Carrefour,Supermercado
+changomas,ChangoMâs,Supermercado
+disco,Disco,Supermercado
+la-anonima,La Anónima,Supermercado
+makro,Makro,Supermercado
+vea,Vea,Supermercado

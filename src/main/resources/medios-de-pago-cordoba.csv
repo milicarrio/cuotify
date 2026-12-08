@@ -1,0 +1,18 @@
+# Medios de pago con promociones REALES (perfil "cordoba").
+#
+# id: corto, en minúsculas y con guiones (por ejemplo, banco-x-credito).
+# tipo: TARJETA_CREDITO, TARJETA_DEBITO o BILLETERA_VIRTUAL
+# emisor_id: un id de emisores-cordoba.csv
+# red: VISA, MASTERCARD, AMERICAN_EXPRESS o CABAL; vacía en una billetera
+#
+# Ejemplos (borrar el # para usarlos):
+# banco-x-credito,Banco X Crédito,TARJETA_CREDITO,banco-x,VISA
+# billetera-z,Billetera Z,BILLETERA_VIRTUAL,billetera-z,
+id,nombre,tipo,emisor_id,red
+# Red NO VERIFICADA en las tres tarjetas: las promos relevadas no la dicen, y el
+# modelo exige una. Ninguna promo filtra por red, así que no cambia resultados.
+# Confirmarla con el logo de la tarjeta o en la app.
+naranja-x-credito,Naranja X Crédito,TARJETA_CREDITO,naranja-x,VISA
+naranja-x-debito,Naranja X Débito,TARJETA_DEBITO,naranja-x,VISA
+mercado-pago,Mercado Pago,BILLETERA_VIRTUAL,mercado-pago,
+mercado-pago-credito,Mercado Pago Crédito,TARJETA_CREDITO,mercado-pago,VISA
