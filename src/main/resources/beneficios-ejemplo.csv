@@ -10,12 +10,15 @@
 # fuente (texto o URL, sin comas) y relevado (cuándo se chequeó el dato) son
 # opcionales. Acá dicen "ejemplo ficticio" a propósito: con promos reales, va el
 # link a la página del banco o del comercio.
-tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado
-DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026
-DESCUENTO,carrefour,mercado-pago,,,,15,,,,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026
-CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026
+#
+# minimo: compra mínima para que aplique, inclusive; vacío si no tiene.
+tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado,minimo
+DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026,
+# Con compra mínima de $20.000:
+DESCUENTO,carrefour,mercado-pago,,,,15,,,,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026,20000
+CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026,
 # Todas las del Galicia, débito y crédito:
-DESCUENTO,cordiez,,galicia,,,20,4000,,JUE|VIE,01/12/2026,15/12/2026,ejemplo ficticio,
-CUOTAS,cordiez,naranja-x,,,,,,12,SAB|DOM,01/12/2026,31/01/2027,,
+DESCUENTO,cordiez,,galicia,,,20,4000,,JUE|VIE,01/12/2026,15/12/2026,ejemplo ficticio,,
+CUOTAS,cordiez,naranja-x,,,,,,12,SAB|DOM,01/12/2026,31/01/2027,,,
 # Cualquier tarjeta de crédito Visa, de cualquier emisor:
-CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026,,
+CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026,,,

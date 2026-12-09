@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -119,7 +120,8 @@ class PostgresTest {
                     new BeneficioDescuento(new Condiciones("carrefour", Alcance.delMedio("naranja-x"), EnumSet.of(DayOfWeek.WEDNESDAY),
                             DICIEMBRE_1, DICIEMBRE_31), new BigDecimal("30.00"), new BigDecimal("6000"), ficticio),
                     new BeneficioDescuento(new Condiciones("carrefour", Alcance.delMedio("mercado-pago"), null,
-                            DICIEMBRE_1, DICIEMBRE_31), new BigDecimal("15.00"), null, ficticio),
+                            DICIEMBRE_1, DICIEMBRE_31, new BigDecimal("20000.00")), new BigDecimal("15.00"), null,
+                            ficticio),
                     new BeneficioCuotas(new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null,
                             DICIEMBRE_1, DICIEMBRE_31), 6, ficticio));
 
@@ -175,6 +177,17 @@ class PostgresTest {
                 .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fuente").value("ejemplo ficticio"))
                 .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fecha").doesNotExist())
                 .andExpect(jsonPath("$.resultados[1].beneficio.relevamiento").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("de punta a punta: compra mínima, igual que con los CSV")
+    void compraMinima() throws Exception {
+        // Los mismos valores que CuotifyApplicationTest. El mínimo sale de la V5.
+        mvc.perform(get("/api/comparaciones?comercio=carrefour&monto=60000&medios=mercado-pago&fecha=2026-12-09"))
+                .andExpect(jsonPath("$.resultados[0].beneficio.montoMinimo").value(20000))
+                .andExpect(content().string(containsString("\"montoMinimo\":20000,")));
+        mvc.perform(get("/api/comparaciones?comercio=carrefour&monto=10000&medios=mercado-pago&fecha=2026-12-09"))
+                .andExpect(jsonPath("$.resultados[0].beneficio").value(nullValue()));
     }
 
     @Nested
@@ -237,6 +250,15 @@ class PostgresTest {
             assertThrows(DataIntegrityViolationException.class, () -> jdbc.sql(
                     "INSERT INTO medio_de_pago (id, nombre, tipo, emisor_id, red) "
                             + "VALUES ('mp-2', 'MP 2', 'BILLETERA_VIRTUAL', 'mercado-pago', 'VISA')").update());
+        }
+
+        @Test
+        @DisplayName("un monto mínimo negativo")
+        void minimoNegativo() {
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.sql(
+                    "INSERT INTO beneficio (tipo, comercio_id, medio_de_pago_id, cuotas, vigencia_desde, "
+                            + "vigencia_hasta, monto_minimo) "
+                            + "VALUES ('CUOTAS', 'carrefour', 'naranja-x', 6, '2026-12-01', '2026-12-31', -1)").update());
         }
 
         @Test

@@ -117,6 +117,53 @@ class CondicionesTest {
     }
 
     @Nested
+    @DisplayName("compra mínima")
+    class CompraMinima {
+
+        /** Condiciones de diciembre, todos los días, con un monto mínimo de compra. */
+        private Condiciones conMinimo(String minimo) {
+            return new Condiciones("carrefour", Alcance.delMedio("naranja-x"), null,
+                    LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), new BigDecimal(minimo));
+        }
+
+        // compraEl(...) es una compra de $10.000.
+
+        @Test
+        @DisplayName("no aplica si el monto es menor al mínimo")
+        void noAplicaDebajoDelMinimo() {
+            assertFalse(conMinimo("20000").aplicaA(compraEl(MIERCOLES), NARANJA));
+        }
+
+        @Test
+        @DisplayName("aplica si el monto es igual al mínimo: el mínimo se incluye")
+        void aplicaEnElMinimo() {
+            assertTrue(conMinimo("10000").aplicaA(compraEl(MIERCOLES), NARANJA));
+        }
+
+        @Test
+        @DisplayName("aplica si el monto supera el mínimo")
+        void aplicaArribaDelMinimo() {
+            assertTrue(conMinimo("9999.99").aplicaA(compraEl(MIERCOLES), NARANJA));
+        }
+
+        @Test
+        @DisplayName("sin mínimo aplica con cualquier monto")
+        void sinMinimo() {
+            Compra deUnPeso = new Compra(CARREFOUR, new BigDecimal("1"), MIERCOLES);
+
+            assertTrue(deDiciembre(null).aplicaA(deUnPeso, NARANJA));
+            assertEquals(null, deDiciembre(null).montoMinimo());
+        }
+
+        @Test
+        @DisplayName("rechaza un mínimo negativo")
+        void rechazaMinimoNegativo() {
+            var error = assertThrows(IllegalArgumentException.class, () -> conMinimo("-1"));
+            assertEquals("el monto mínimo de compra no puede ser negativo", error.getMessage());
+        }
+    }
+
+    @Nested
     @DisplayName("validaciones e inmutabilidad")
     class Validaciones {
 

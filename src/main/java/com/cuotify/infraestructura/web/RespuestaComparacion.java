@@ -6,6 +6,7 @@ import com.cuotify.dominio.Beneficio;
 import com.cuotify.dominio.BeneficioCuotas;
 import com.cuotify.dominio.BeneficioDescuento;
 import com.cuotify.dominio.Comercio;
+import com.cuotify.dominio.Condiciones;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
 import com.cuotify.dominio.Relevamiento;
@@ -36,6 +37,9 @@ public record RespuestaComparacion(ComercioJson comercio,
                                    BigDecimal tasaMensual,
                                    @Schema(description = "Del medio más conveniente al menos conveniente")
                                    List<ResultadoJson> resultados) {
+
+    private static final String MINIMO =
+            "Compra mínima en pesos para que el beneficio aplique, inclusive; null si no tiene";
 
     static RespuestaComparacion de(Comparacion comparacion) {
         var compra = comparacion.compra();
@@ -150,17 +154,21 @@ public record RespuestaComparacion(ComercioJson comercio,
 
         AlcanceJson alcance();
 
+        BigDecimal montoMinimo();
+
         RelevamientoJson relevamiento();
 
         /** Tercer switch exhaustivo sobre Beneficio: un tipo nuevo no compila hasta tener su JSON. */
         static BeneficioJson de(Beneficio beneficio) {
-            AlcanceJson alcance = AlcanceJson.de(beneficio.condiciones().alcance());
+            Condiciones condiciones = beneficio.condiciones();
+            AlcanceJson alcance = AlcanceJson.de(condiciones.alcance());
+            BigDecimal minimo = condiciones.montoMinimo() == null ? null : sinCerosDeMas(condiciones.montoMinimo());
             RelevamientoJson relevamiento = RelevamientoJson.de(beneficio.relevamiento());
             return switch (beneficio) {
                 case BeneficioDescuento descuento -> new DescuentoJson(
                         sinCerosDeMas(descuento.porcentajeDescuento()), descuento.topeReintegro(), alcance,
-                        relevamiento);
-                case BeneficioCuotas cuotas -> new CuotasJson(cuotas.cantidadCuotas(), alcance, relevamiento);
+                        minimo, relevamiento);
+                case BeneficioCuotas cuotas -> new CuotasJson(cuotas.cantidadCuotas(), alcance, minimo, relevamiento);
             };
         }
     }
@@ -171,6 +179,8 @@ public record RespuestaComparacion(ComercioJson comercio,
                                 @Schema(description = "Tope de reintegro en pesos; null si no tiene", example = "6000")
                                 BigDecimal tope,
                                 AlcanceJson alcance,
+                                @Schema(description = MINIMO, example = "20000")
+                                BigDecimal montoMinimo,
                                 @JsonInclude(JsonInclude.Include.NON_NULL)
                                 RelevamientoJson relevamiento) implements BeneficioJson {
         @Override
@@ -183,6 +193,8 @@ public record RespuestaComparacion(ComercioJson comercio,
     public record CuotasJson(@Schema(description = "Cantidad de cuotas sin interés", example = "6")
                              int cuotas,
                              AlcanceJson alcance,
+                             @Schema(description = MINIMO, example = "20000")
+                             BigDecimal montoMinimo,
                              @JsonInclude(JsonInclude.Include.NON_NULL)
                              RelevamientoJson relevamiento) implements BeneficioJson {
         @Override

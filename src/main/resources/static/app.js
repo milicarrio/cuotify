@@ -171,7 +171,8 @@ function describir(beneficio) {
     const que = beneficio.tipo === "DESCUENTO"
         ? `${beneficio.porcentaje}% de descuento` + (beneficio.tope === null ? "" : `, tope ${pesos.format(beneficio.tope)}`)
         : `${beneficio.cuotas} cuotas sin interés`;
-    return `${que} · ${describirAlcance(beneficio.alcance)}`;
+    const minimo = beneficio.montoMinimo === null ? "" : `, compra mínima ${pesos.format(beneficio.montoMinimo)}`;
+    return `${que}${minimo} · ${describirAlcance(beneficio.alcance)}`;
 }
 
 /** {"emisorId":"galicia"} → "promo para todos los medios de pago de Banco Galicia". */

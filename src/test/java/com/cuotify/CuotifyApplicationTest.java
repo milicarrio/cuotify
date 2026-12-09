@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -81,6 +82,18 @@ class CuotifyApplicationTest {
                 .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fuente").value("ejemplo ficticio"))
                 .andExpect(jsonPath("$.resultados[0].beneficio.relevamiento.fecha").doesNotExist())
                 .andExpect(jsonPath("$.resultados[1].beneficio.relevamiento").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("de punta a punta: con la compra mínima, la promo aplica arriba del mínimo y no debajo")
+    void compraMinima() throws Exception {
+        // El 15% de Mercado Pago en Carrefour pide una compra mínima de $20.000.
+        mvc.perform(get("/api/comparaciones?comercio=carrefour&monto=60000&medios=mercado-pago&fecha=2026-12-09"))
+                .andExpect(jsonPath("$.resultados[0].ahorro").value(9000.00))
+                .andExpect(content().string(containsString("\"montoMinimo\":20000,")));
+        mvc.perform(get("/api/comparaciones?comercio=carrefour&monto=10000&medios=mercado-pago&fecha=2026-12-09"))
+                .andExpect(jsonPath("$.resultados[0].ahorro").value(0))
+                .andExpect(jsonPath("$.resultados[0].beneficio").value(nullValue()));
     }
 
     @Test

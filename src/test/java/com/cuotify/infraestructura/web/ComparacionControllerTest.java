@@ -105,7 +105,9 @@ class ComparacionControllerTest {
                     .andExpect(jsonPath("$.resultados[0].beneficio.cuotas").value(6))
                     .andExpect(jsonPath("$.resultados[1].beneficio.tipo").value("DESCUENTO"))
                     .andExpect(jsonPath("$.resultados[1].beneficio.porcentaje").value(10))
-                    .andExpect(jsonPath("$.resultados[1].beneficio.tope").value(nullValue()));
+                    .andExpect(jsonPath("$.resultados[1].beneficio.tope").value(nullValue()))
+                    // Como el tope: sin compra mínima, el campo está y vale null.
+                    .andExpect(jsonPath("$.resultados[1].beneficio.montoMinimo").value(nullValue()));
         }
 
         @Test

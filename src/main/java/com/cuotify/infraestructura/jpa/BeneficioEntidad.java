@@ -18,6 +18,7 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.EnumSet;
@@ -58,6 +59,9 @@ abstract class BeneficioEntidad {
     private LocalDate vigenciaDesde;
     private LocalDate vigenciaHasta;
 
+    /** Null si el beneficio no pide una compra mínima. */
+    private BigDecimal montoMinimo;
+
     /** Sin filas en {@code beneficio_dia}: vale todos los días, igual que en el dominio. */
     @ElementCollection
     @CollectionTable(name = "beneficio_dia", joinColumns = @JoinColumn(name = "beneficio_id"))
@@ -82,6 +86,6 @@ abstract class BeneficioEntidad {
     protected Condiciones condiciones() {
         Set<DayOfWeek> copia = dias.isEmpty() ? EnumSet.noneOf(DayOfWeek.class) : EnumSet.copyOf(dias);
         return new Condiciones(comercioId, new Alcance(medioDePagoId, emisorId, red, tipoMedio),
-                copia, vigenciaDesde, vigenciaHasta);
+                copia, vigenciaDesde, vigenciaHasta, montoMinimo);
     }
 }

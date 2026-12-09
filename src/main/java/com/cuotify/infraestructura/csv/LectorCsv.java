@@ -44,9 +44,14 @@ final class LectorCsv {
 
     /**
      * Como {@link #leer(Reader, String, ParserDeLinea)}, con columnas opcionales al
-     * final: el archivo puede traer el encabezado sin ellas (los archivos de antes
-     * de que existieran siguen cargando) o con todas. En el primer caso el parser
-     * las recibe vacías, así que siempre ve la misma cantidad de campos.
+     * final, en orden: el archivo puede traer ninguna, las primeras, o todas. Así un
+     * archivo de antes de que se agregara una columna sigue cargando. Las que el
+     * archivo no trae, el parser las recibe vacías: siempre ve la misma cantidad de
+     * campos.
+     *
+     * <p>Lo que no se acepta es saltear una: con "fuente,relevado,minimo", un
+     * encabezado que termina en "fuente,minimo" es un error, porque correría los
+     * datos de columna.
      *
      * @param columnasOpcionales separadas por coma, por ejemplo {@code "fuente,relevado"}
      */
@@ -75,10 +80,8 @@ final class LectorCsv {
 
             if (!encabezadoLeido) {
                 String leido = linea.strip();
-                if (leido.equals(encabezadoCompleto)) {
-                    columnas = columnasEnTotal;
-                } else if (leido.equals(encabezado)) {
-                    columnas = encabezado.split(",", -1).length;
+                if (esEncabezadoAceptado(leido, encabezado, encabezadoCompleto)) {
+                    columnas = leido.split(",", -1).length;
                 } else {
                     // Sin el encabezado esperado no sabemos qué es cada columna: no tiene sentido seguir.
                     String esperado = columnasOpcionales.isEmpty() ? "\"" + encabezado + "\""
@@ -105,6 +108,17 @@ final class LectorCsv {
             throw new ArchivoCsvInvalidoException(errores);
         }
         return List.copyOf(objetos);
+    }
+
+    /**
+     * El encabezado obligatorio seguido de cero, algunas o todas las opcionales, en
+     * orden: o sea, el completo cortado justo antes de una coma, sin perder ninguna
+     * columna obligatoria.
+     */
+    private static boolean esEncabezadoAceptado(String leido, String encabezado, String encabezadoCompleto) {
+        boolean tieneLasObligatorias = leido.equals(encabezado) || leido.startsWith(encabezado + ",");
+        boolean esElCompletoOUnaParte = leido.equals(encabezadoCompleto) || encabezadoCompleto.startsWith(leido + ",");
+        return tieneLasObligatorias && esElCompletoOUnaParte;
     }
 
     /**

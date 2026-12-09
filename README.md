@@ -112,7 +112,7 @@ Respuesta (resumida), del medio más conveniente al menos conveniente:
                        "emisorId": "mercado-pago", "red": null },
       "ahorro": 9000.00, "costoEnPesosDeHoy": 51000.00,
       "beneficio": { "tipo": "DESCUENTO", "porcentaje": 15, "tope": null,
-                     "alcance": { "medioDePagoId": "mercado-pago" },
+                     "alcance": { "medioDePagoId": "mercado-pago" }, "montoMinimo": 20000,
                      "relevamiento": { "fuente": "ejemplo ficticio", "fecha": "2026-11-28" } } },
     { "medioDePago": { "id": "naranja-x", "nombre": "Naranja X", "tipo": "TARJETA_CREDITO",
                        "emisorId": "naranja-x", "red": "VISA" },
@@ -127,6 +127,9 @@ Respuesta (resumida), del medio más conveniente al menos conveniente:
 filtran: `{ "medioDePagoId": "naranja-x" }` es una promo de esa tarjeta;
 `{ "emisorId": "galicia" }`, de todas las del Galicia;
 `{ "red": "VISA", "tipoMedio": "TARJETA_CREDITO" }`, de cualquier crédito Visa.
+
+`montoMinimo` es la compra mínima para que la promo aplique, inclusive (`null` si
+no tiene): con una compra menor, ese medio queda sin beneficio.
 
 `relevamiento` dice de dónde salió el dato de la promo (texto o URL) y cuándo se
 chequeó por última vez. No es la vigencia: sirve para saber qué tan confiable es
@@ -306,6 +309,13 @@ un local la única forma de pagar con el saldo de la billetera es el QR: modelar
 no cambiaría ningún resultado. Queda anotado en el CSV, y se modelaría si aparece
 una promo de **tarjeta** que solo valga pagando con QR.
 
+La compra mínima sí se modeló: decide si una promo aplica, así que es parte de
+`Condiciones`, igual que el día o la vigencia. Lo que no se puede modelar con la
+consulta actual es un descuento **solo en productos seleccionados**: el ahorro
+depende de qué parte del ticket sean esos productos, y eso no lo sabe ni quien
+compra al decidir con qué pagar. Mostrar un ahorro "de hasta" rompería el ranking,
+que compara ahorros seguros, así que esas promos no se cargan.
+
 **El arranque se midió con los recursos de producción.** El plan gratis de Render
 da 0,1 CPU y 512 MB. Con esos mismos límites en Docker
 (`--cpus=0.1 --memory=512m`), la app tardaba 217 segundos en responder. La imagen
@@ -325,10 +335,10 @@ interna.
 ## Formato del CSV
 
 ```csv
-tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado
-DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026
-DESCUENTO,cordiez,,galicia,,,20,4000,,JUE|VIE,01/12/2026,15/12/2026,ejemplo ficticio,
-CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026,,
+tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado,minimo
+DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026,
+DESCUENTO,cordiez,,galicia,,,20,4000,,JUE|VIE,01/12/2026,15/12/2026,ejemplo ficticio,,20000
+CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026,,,
 ```
 
 - `tipo` es `DESCUENTO` o `CUOTAS`. Las columnas que no corresponden al tipo quedan vacías.
@@ -337,8 +347,11 @@ CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026,,
   En el ejemplo: una tarjeta, todas las del Galicia y cualquier crédito Visa.
 - `dias`: `LUN`, `MAR`, `MIE`, `JUE`, `VIE`, `SAB`, `DOM`, separados por `|`. Vacío significa todos los días.
 - `fuente` (texto o URL, **sin comas**) y `relevado` (cuándo se chequeó el dato)
-  son opcionales. También lo son las columnas: un archivo cuyo encabezado termina
-  en `hasta` carga igual, sin esos datos.
+  son opcionales.
+- `minimo`: compra mínima para que la promo aplique, inclusive; vacía si no tiene.
+- Las columnas `fuente`, `relevado` y `minimo` también son opcionales en el
+  encabezado, en ese orden: un archivo que termina en `hasta` o en `relevado`
+  carga igual.
 - Fechas en `dd/mm/aaaa`, con dos dígitos para día y mes. La vigencia incluye las dos puntas.
 - Decimales con punto. Se ignoran las líneas en blanco y las que empiezan con `#`.
 
@@ -392,7 +405,8 @@ arrancar, una promo mal cargada rompe el build antes de llegar a producción.
 - [ ] PostgreSQL también en producción
 
 Fuera de alcance por ahora: promociones combinadas (por ejemplo, descuento más
-cuotas) y montos mínimos de compra.
+cuotas), descuentos solo en productos seleccionados y promos que requieren una
+suscripción.
 
 ## Uso de IA
 

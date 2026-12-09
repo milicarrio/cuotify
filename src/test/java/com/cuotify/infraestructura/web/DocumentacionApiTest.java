@@ -69,6 +69,14 @@ class DocumentacionApiTest {
     }
 
     @Test
+    @DisplayName("los dos tipos de beneficio documentan la compra mínima")
+    void compraMinima() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.components.schemas.DescuentoJson.properties.montoMinimo.type").value("number"))
+                .andExpect(jsonPath("$.components.schemas.CuotasJson.properties.montoMinimo.type").value("number"));
+    }
+
+    @Test
     @DisplayName("/swagger-ui.html lleva a la página de Swagger UI")
     void swaggerUi() throws Exception {
         mvc.perform(get("/swagger-ui.html"))

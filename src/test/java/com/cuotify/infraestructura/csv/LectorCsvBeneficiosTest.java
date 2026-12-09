@@ -217,8 +217,8 @@ class LectorCsvBeneficiosTest {
     @DisplayName("fuente y fecha de relevamiento")
     class FuenteYRelevamiento {
 
-        private static final String CON_RELEVAMIENTO =
-                ENCABEZADO + "," + LectorCsvBeneficios.COLUMNAS_OPCIONALES;
+        /** Con las dos primeras columnas opcionales y sin la última (minimo). */
+        private static final String CON_RELEVAMIENTO = ENCABEZADO + ",fuente,relevado";
 
         private Relevamiento relevamientoDe(String linea) throws IOException {
             return leer(CON_RELEVAMIENTO, linea).get(0).relevamiento();
@@ -274,6 +274,50 @@ class LectorCsvBeneficiosTest {
 
             assertEquals(1, errores.size());
             assertTrue(errores.get(0).startsWith("línea 2: se esperan 14 columnas y hay 15"), errores.get(0));
+        }
+    }
+
+    @Nested
+    @DisplayName("compra mínima")
+    class CompraMinima {
+
+        private static final String COMPLETO = ENCABEZADO + "," + LectorCsvBeneficios.COLUMNAS_OPCIONALES;
+
+        @Test
+        @DisplayName("lee el monto mínimo; vacío es sin mínimo")
+        void leeElMinimo() throws IOException {
+            List<Beneficio> beneficios = leer(COMPLETO,
+                    "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,,,20000",
+                    "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,,,");
+
+            assertEquals(new BigDecimal("20000"), beneficios.get(0).condiciones().montoMinimo());
+            assertNull(beneficios.get(1).condiciones().montoMinimo());
+        }
+
+        @Test
+        @DisplayName("sin la columna en el encabezado, no hay mínimo")
+        void sinLaColumna() throws IOException {
+            assertNull(leer(ENCABEZADO, "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026")
+                    .get(0).condiciones().montoMinimo());
+        }
+
+        @Test
+        @DisplayName("un mínimo que no es número, o negativo, es un error con su línea")
+        void minimoInvalido() {
+            assertEquals(List.of("línea 2: minimo \"veinte mil\" no es un número",
+                            "línea 3: el monto mínimo de compra no puede ser negativo"),
+                    erroresAlLeer(COMPLETO,
+                            "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,,,veinte mil",
+                            "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,,,-1"));
+        }
+
+        @Test
+        @DisplayName("las columnas opcionales van en orden: no se puede saltear una")
+        void noSePuedeSaltearUnaOpcional() {
+            List<String> errores = erroresAlLeer(ENCABEZADO + ",fuente,minimo");
+
+            assertEquals(1, errores.size());
+            assertTrue(errores.get(0).startsWith("línea 1: encabezado inesperado"), errores.get(0));
         }
     }
 
@@ -435,7 +479,7 @@ class LectorCsvBeneficiosTest {
 
             assertEquals(1, errores.size());
             assertTrue(errores.get(0).startsWith("línea 1: encabezado inesperado"));
-            assertTrue(errores.get(0).endsWith("(las últimas columnas, fuente,relevado, son opcionales)"),
+            assertTrue(errores.get(0).endsWith("(las últimas columnas, fuente,relevado,minimo, son opcionales)"),
                     errores.get(0));
         }
 

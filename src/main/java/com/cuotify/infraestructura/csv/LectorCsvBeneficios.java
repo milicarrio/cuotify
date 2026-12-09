@@ -35,9 +35,9 @@ import java.util.Set;
  * Lee beneficios desde un CSV con este formato:
  *
  * <pre>
- * tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado
- * DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026,https://ejemplo.com/promos,28/11/2026
- * CUOTAS,carrefour,,galicia,VISA,TARJETA_CREDITO,,,6,,01/12/2026,31/12/2026,,
+ * tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado,minimo
+ * DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026,https://ejemplo.com/promos,28/11/2026,20000
+ * CUOTAS,carrefour,,galicia,VISA,TARJETA_CREDITO,,,6,,01/12/2026,31/12/2026,,,
  * </pre>
  *
  * <ul>
@@ -49,8 +49,12 @@ import java.util.Set;
  *   <li>{@code dias}: LUN, MAR, MIE, JUE, VIE, SAB, DOM separados por {@code |};
  *       vacío significa todos los días.</li>
  *   <li>{@code fuente} (texto o URL, sin comas) y {@code relevado} (cuándo se
- *       chequeó el dato) son opcionales ({@link Relevamiento}), y también las
- *       columnas: un archivo sin ellas en el encabezado carga igual.</li>
+ *       chequeó el dato) son opcionales ({@link Relevamiento}).</li>
+ *   <li>{@code minimo}: monto mínimo de la compra para que aplique, inclusive;
+ *       vacío si no tiene.</li>
+ *   <li>Las columnas {@code fuente}, {@code relevado} y {@code minimo} también
+ *       son opcionales en el encabezado, en ese orden: un archivo que termina en
+ *       {@code hasta} o en {@code relevado} carga igual.</li>
  *   <li>Fechas en dd/mm/aaaa, con dos dígitos para día y mes.</li>
  *   <li>Decimales con punto.</li>
  * </ul>
@@ -65,8 +69,11 @@ public final class LectorCsvBeneficios {
     static final String ENCABEZADO =
             "tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta";
 
-    /** Al final, y opcionales: los archivos anteriores a estas columnas siguen cargando. */
-    static final String COLUMNAS_OPCIONALES = "fuente,relevado";
+    /**
+     * Al final, y opcionales: los archivos anteriores a estas columnas siguen
+     * cargando. Una columna nueva se agrega siempre al final de esta lista.
+     */
+    static final String COLUMNAS_OPCIONALES = "fuente,relevado,minimo";
 
     /**
      * Dos reglas distintas, de dos lugares distintos:
@@ -144,7 +151,8 @@ public final class LectorCsvBeneficios {
                 alcance(campos[2], campos[3], campos[4], campos[5]),
                 dias(campos[9]),
                 fecha("desde", campos[10]),
-                fecha("hasta", campos[11]));
+                fecha("hasta", campos[11]),
+                campos[14].isEmpty() ? null : decimal("minimo", campos[14]));
         Relevamiento relevamiento = new Relevamiento(
                 campos[12].isEmpty() ? null : campos[12],
                 campos[13].isEmpty() ? null : fecha("relevado", campos[13]));

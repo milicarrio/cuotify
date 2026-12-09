@@ -9,6 +9,8 @@
 # dias: LUN|MAR|MIE|JUE|VIE|SAB|DOM; vacío = todos los días.
 # desde, hasta: vigencia, en dd/mm/aaaa, inclusive.
 # fuente: link o texto de donde salió, SIN COMAS. relevado: cuándo se chequeó.
+# minimo (columna opcional, al final): compra mínima para que aplique, inclusive.
+#       Para usarla, agregar ",minimo" al encabezado y una coma más en cada línea.
 #
 # Si la promo tiene una condición que acá no entra (tope por mes, compra mínima,
 # solo con QR, ...), cargarla lo más parecido posible y anotar la condición en un
@@ -22,9 +24,9 @@ DESCUENTO,makro,mercado-pago,,,,10,,,VIE|SAB,03/03/2026,31/12/2026,app Mercado P
 DESCUENTO,la-anonima,mercado-pago,,,,15,,,LUN,14/10/2026,31/12/2026,app Mercado Pago,08/12/2026
 # Real: solo pagando con QR. Acepta además otros medios dentro de Mercado Pago ("+15"), no relevados.
 DESCUENTO,changomas,mercado-pago,,,,15,,,MAR,01/08/2026,31/12/2026,app Mercado Pago,08/12/2026
-# NO CARGADA hasta poder modelarla: es SOLO EN PRODUCTOS SELECCIONADOS, y calculada
-# sobre todo el ticket mostraría un ahorro mayor al real. Además: solo con QR y
-# compra mínima de $20.000.
+# NO CARGADA: es SOLO EN PRODUCTOS SELECCIONADOS, y calculada sobre todo el ticket
+# mostraría un ahorro mayor al real. La compra mínima de $20.000 ya se puede
+# modelar (columna minimo); los productos seleccionados no.
 # DESCUENTO,carrefour,mercado-pago,,,,15,,,JUE,26/01/2026,31/12/2026,app Mercado Pago,08/12/2026
 
 # --- Naranja X ---------------------------------------------------------------------
