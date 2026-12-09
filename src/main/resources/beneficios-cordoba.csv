@@ -9,45 +9,57 @@
 # dias: LUN|MAR|MIE|JUE|VIE|SAB|DOM; vacío = todos los días.
 # desde, hasta: vigencia, en dd/mm/aaaa, inclusive.
 # fuente: link o texto de donde salió, SIN COMAS. relevado: cuándo se chequeó.
-# minimo (columna opcional, al final): compra mínima para que aplique, inclusive.
-#       Para usarla, agregar ",minimo" al encabezado y una coma más en cada línea.
+# minimo: compra mínima para que aplique, inclusive; vacía si no tiene.
 #
-# Si la promo tiene una condición que acá no entra (tope por mes, compra mínima,
-# solo con QR, ...), cargarla lo más parecido posible y anotar la condición en un
+# Si la promo tiene una condición que acá no entra (tope por mes, solo con QR,
+# una vez por semana, ...), cargarla lo más parecido posible y anotar la condición en un
 # comentario arriba de la línea: es la lista de lo que el modelo todavía no cubre.
-tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado
+tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado,minimo
 
 # --- Mercado Pago, con dinero disponible -------------------------------------------
 # Real: solo pagando con QR.
-DESCUENTO,makro,mercado-pago,,,,10,,,VIE|SAB,03/03/2026,31/12/2026,app Mercado Pago,08/12/2026
+DESCUENTO,makro,mercado-pago,,,,10,,,VIE|SAB,03/03/2026,31/12/2026,app Mercado Pago,08/12/2026,
 # Real: solo pagando con QR. Acepta además otros medios dentro de Mercado Pago ("+15"), no relevados.
-DESCUENTO,la-anonima,mercado-pago,,,,15,,,LUN,14/10/2026,31/12/2026,app Mercado Pago,08/12/2026
+DESCUENTO,la-anonima,mercado-pago,,,,15,,,LUN,14/10/2026,31/12/2026,app Mercado Pago,08/12/2026,
 # Real: solo pagando con QR. Acepta además otros medios dentro de Mercado Pago ("+15"), no relevados.
-DESCUENTO,changomas,mercado-pago,,,,15,,,MAR,01/08/2026,31/12/2026,app Mercado Pago,08/12/2026
+DESCUENTO,changomas,mercado-pago,,,,15,,,MAR,01/08/2026,31/12/2026,app Mercado Pago,08/12/2026,
 # NO CARGADA: es SOLO EN PRODUCTOS SELECCIONADOS, y calculada sobre todo el ticket
 # mostraría un ahorro mayor al real. La compra mínima de $20.000 ya se puede
 # modelar (columna minimo); los productos seleccionados no.
-# DESCUENTO,carrefour,mercado-pago,,,,15,,,JUE,26/01/2026,31/12/2026,app Mercado Pago,08/12/2026
+# DESCUENTO,carrefour,mercado-pago,,,,15,,,JUE,26/01/2026,31/12/2026,app Mercado Pago,08/12/2026,20000
+
+# --- Personal Pay, con dinero disponible -------------------------------------------
+# Real: solo pagando con QR desde Personal Pay. "Todos los viernes, sábados y
+# domingos de diciembre".
+DESCUENTO,changomas,personal-pay,,,,15,,,VIE|SAB|DOM,01/12/2026,31/12/2026,app Personal Pay,08/12/2026,
+# Reintegro. Real: una vez por semana (se renueva los lunes). Vale también con la
+# tarjeta Visa Personal Pay y por NFC, que usan el mismo saldo: no se cargan aparte.
+# En la app no figura desde cuándo vale: "desde" es la fecha del relevamiento.
+DESCUENTO,dia,personal-pay,,,,15,,,JUE,08/12/2026,31/12/2026,app Personal Pay,08/12/2026,20000
 
 # --- Naranja X ---------------------------------------------------------------------
 # En la app no figura desde cuándo valen: "desde" es la fecha del relevamiento.
 # Real: requiere Plan Turbo. La app no muestra tope.
-DESCUENTO,disco,,naranja-x,,,25,,,MAR,08/12/2026,31/12/2026,app Naranja X,08/12/2026
+DESCUENTO,disco,,naranja-x,,,25,,,MAR,08/12/2026,31/12/2026,app Naranja X,08/12/2026,
 # Real: requiere Plan Turbo. La app no muestra tope.
-DESCUENTO,vea,,naranja-x,,,25,,,MAR,08/12/2026,31/12/2026,app Naranja X,08/12/2026
+DESCUENTO,vea,,naranja-x,,,25,,,MAR,08/12/2026,31/12/2026,app Naranja X,08/12/2026,
 # Real: requiere Plan Turbo. La app no muestra tope.
-DESCUENTO,changomas,,naranja-x,,,25,,,MAR,08/12/2026,31/12/2026,app Naranja X,08/12/2026
-CUOTAS,carrefour,,naranja-x,,TARJETA_CREDITO,,,4,,08/12/2026,31/01/2027,app Naranja X,08/12/2026
-CUOTAS,makro,,naranja-x,,TARJETA_CREDITO,,,4,,08/12/2026,31/12/2026,app Naranja X,08/12/2026
+DESCUENTO,changomas,,naranja-x,,,25,,,MAR,08/12/2026,31/12/2026,app Naranja X,08/12/2026,
+CUOTAS,carrefour,,naranja-x,,TARJETA_CREDITO,,,4,,08/12/2026,31/01/2027,app Naranja X,08/12/2026,
+CUOTAS,makro,,naranja-x,,TARJETA_CREDITO,,,4,,08/12/2026,31/12/2026,app Naranja X,08/12/2026,
 # Real: solo el 14, el 21 y el 28 de diciembre, que son lunes: "LUN" del 14 al 28
 # es exactamente eso. Viene junto con Plan Zeta; Cuotify no combina promos, así
 # que compara el 20% contra el Plan Zeta de abajo y se queda con el que más ahorra.
-DESCUENTO,la-anonima,,naranja-x,,TARJETA_CREDITO,20,,,LUN,14/12/2026,28/12/2026,app Naranja X,08/12/2026
+DESCUENTO,la-anonima,,naranja-x,,TARJETA_CREDITO,20,,,LUN,14/12/2026,28/12/2026,app Naranja X,08/12/2026,
 # Real: "hasta 12 cuotas"; se carga el máximo.
-CUOTAS,la-anonima,,naranja-x,,TARJETA_CREDITO,,,12,,08/12/2026,31/12/2026,app Naranja X,08/12/2026
+CUOTAS,la-anonima,,naranja-x,,TARJETA_CREDITO,,,12,,08/12/2026,31/12/2026,app Naranja X,08/12/2026,
 # Plan Zeta: al llegar el resumen se elige pagar en 1, 2 o 3 cuotas sin interés.
 # Se carga 3, la opción que más ahorra. Real: la elección es después de comprar.
-CUOTAS,vea,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026
-CUOTAS,carrefour,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026
-CUOTAS,makro,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026
-CUOTAS,la-anonima,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026
+CUOTAS,vea,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026,
+CUOTAS,carrefour,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026,
+CUOTAS,makro,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026,
+CUOTAS,la-anonima,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026,
+CUOTAS,tadicor,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/03/2027,app Naranja X,08/12/2026,
+CUOTAS,super-mami,,naranja-x,,TARJETA_CREDITO,,,3,,08/12/2026,31/12/2026,app Naranja X,08/12/2026,
+# Real: los miércoles del 4/11 al 30/12, que son exactamente las fechas que lista la app.
+CUOTAS,tadicor,,naranja-x,,TARJETA_CREDITO,,,4,MIE,04/11/2026,30/12/2026,app Naranja X,08/12/2026,

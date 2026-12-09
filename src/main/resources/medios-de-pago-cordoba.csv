@@ -16,3 +16,4 @@ naranja-x-credito,Naranja X Crédito,TARJETA_CREDITO,naranja-x,VISA
 naranja-x-debito,Naranja X Débito,TARJETA_DEBITO,naranja-x,VISA
 mercado-pago,Mercado Pago,BILLETERA_VIRTUAL,mercado-pago,
 mercado-pago-credito,Mercado Pago Crédito,TARJETA_CREDITO,mercado-pago,VISA
+personal-pay,Personal Pay,BILLETERA_VIRTUAL,personal-pay,

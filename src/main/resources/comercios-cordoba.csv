@@ -6,8 +6,11 @@
 # rubro: por ahora, Supermercado.
 id,nombre,rubro
 carrefour,Carrefour,Supermercado
-changomas,ChangoMâs,Supermercado
+changomas,ChangoMás,Supermercado
+dia,Día,Supermercado
 disco,Disco,Supermercado
 la-anonima,La Anónima,Supermercado
 makro,Makro,Supermercado
 vea,Vea,Supermercado
+super-mami,Super Mami,Supermercado
+tadicor,Tadicor,Supermercado
