@@ -299,6 +299,13 @@ una promo aplica. La ausencia de datos es `Relevamiento.SIN_DATOS`, nunca `null`
 En la página, una fuente se vuelve link solo si es `http` o `https`: un
 `javascript:` cargado en un CSV se ejecutaría al hacer clic.
 
+**No todo lo que dice una promo se modela.** Las condiciones nuevas se eligen
+mirando las promos reales relevadas, no por adelantado. Por ejemplo, "solo pagando
+con QR" aparece en todas las de Mercado Pago, pero son con dinero disponible, y en
+un local la única forma de pagar con el saldo de la billetera es el QR: modelarlo
+no cambiaría ningún resultado. Queda anotado en el CSV, y se modelaría si aparece
+una promo de **tarjeta** que solo valga pagando con QR.
+
 **El arranque se midió con los recursos de producción.** El plan gratis de Render
 da 0,1 CPU y 512 MB. Con esos mismos límites en Docker
 (`--cpus=0.1 --memory=512m`), la app tardaba 217 segundos en responder. La imagen
