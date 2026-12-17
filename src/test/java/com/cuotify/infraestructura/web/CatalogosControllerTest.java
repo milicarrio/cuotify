@@ -10,6 +10,7 @@ import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Emisor;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
+import com.cuotify.dominio.Suscripcion;
 import com.cuotify.dominio.TipoMedioDePago;
 import com.cuotify.infraestructura.csv.CatalogosEnMemoria;
 import java.util.List;
@@ -36,7 +37,9 @@ class CatalogosControllerTest {
                                     Red.VISA),
                             new MedioDePago("mercado-pago", "Mercado Pago", TipoMedioDePago.BILLETERA_VIRTUAL,
                                     "mercado-pago", null)),
-                    List.of(new Emisor("naranja-x", "Naranja X"), new Emisor("galicia", "Banco Galicia")));
+                    List.of(new Emisor("naranja-x", "Naranja X"), new Emisor("galicia", "Banco Galicia")),
+                    List.of(new Suscripcion("plan-turbo", "Plan Turbo (Naranja X)"),
+                            new Suscripcion("meli-plus", "Meli+ (Mercado Pago)")));
         }
     }
 
@@ -70,5 +73,14 @@ class CatalogosControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id").value(contains("galicia", "naranja-x")))
                 .andExpect(jsonPath("$[0].nombre").value("Banco Galicia"));
+    }
+
+    @Test
+    @DisplayName("las suscripciones salen por nombre")
+    void suscripciones() throws Exception {
+        mvc.perform(get("/api/suscripciones"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(contains("meli-plus", "plan-turbo")))
+                .andExpect(jsonPath("$[1].nombre").value("Plan Turbo (Naranja X)"));
     }
 }

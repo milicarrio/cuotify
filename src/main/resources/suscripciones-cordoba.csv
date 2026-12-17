@@ -1,0 +1,7 @@
+# Suscripciones con promociones REALES (perfil "cordoba"): planes pagos que
+# habilitan promos propias. No son medios de pago: las tiene la persona.
+#
+# id: corto, en minúsculas y con guiones. Lo usan los beneficios (columna suscripcion).
+# nombre: como se muestra en la página; conviene aclarar de quién es el plan.
+id,nombre
+plan-turbo,Plan Turbo (Naranja X)

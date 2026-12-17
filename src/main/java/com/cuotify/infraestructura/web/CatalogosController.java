@@ -2,6 +2,7 @@ package com.cuotify.infraestructura.web;
 
 import com.cuotify.aplicacion.Catalogos;
 import com.cuotify.dominio.Emisor;
+import com.cuotify.dominio.Suscripcion;
 import com.cuotify.infraestructura.web.RespuestaComparacion.ComercioJson;
 import com.cuotify.infraestructura.web.RespuestaComparacion.MedioDePagoJson;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,15 +17,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Los catálogos, para que un cliente (por ejemplo, la página de prueba) arme sus
- * formularios: qué comercios hay, qué medios de pago se pueden elegir y el nombre
- * de cada emisor.
+ * formularios: qué comercios hay, qué medios de pago y suscripciones se pueden
+ * elegir, y el nombre de cada emisor.
  *
  * <p>Habla directo con {@link Catalogos}, sin un caso de uso en el medio: listar
  * no tiene reglas que orquestar, y una clase que solo pasa la llamada de largo
  * sería una capa vacía.
  */
 @RestController
-@Tag(name = "Catálogos", description = "Comercios, medios de pago y emisores disponibles")
+@Tag(name = "Catálogos", description = "Comercios, medios de pago, emisores y suscripciones disponibles")
 public class CatalogosController {
 
     /** Orden alfabético en castellano: "Átomo" va con la A, y no después de la Z. */
@@ -54,6 +55,12 @@ public class CatalogosController {
         return porNombre(catalogos.emisores().stream().map(EmisorJson::de).toList(), EmisorJson::nombre);
     }
 
+    @GetMapping("/api/suscripciones")
+    @Operation(summary = "Lista las suscripciones (planes pagos que habilitan promos), por nombre")
+    public List<SuscripcionJson> suscripciones() {
+        return porNombre(catalogos.suscripciones().stream().map(SuscripcionJson::de).toList(), SuscripcionJson::nombre);
+    }
+
     /** El orden es de presentación: se decide acá y sale igual con CSV o con la base. */
     private static <T> List<T> porNombre(List<T> elementos, Function<T, String> nombre) {
         return elementos.stream().sorted(Comparator.comparing(nombre, ALFABETICO)).toList();
@@ -62,6 +69,12 @@ public class CatalogosController {
     public record EmisorJson(String id, String nombre) {
         static EmisorJson de(Emisor emisor) {
             return new EmisorJson(emisor.id(), emisor.nombre());
+        }
+    }
+
+    public record SuscripcionJson(String id, String nombre) {
+        static SuscripcionJson de(Suscripcion suscripcion) {
+            return new SuscripcionJson(suscripcion.id(), suscripcion.nombre());
         }
     }
 }

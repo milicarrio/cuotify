@@ -62,6 +62,9 @@ abstract class BeneficioEntidad {
     /** Null si el beneficio no pide una compra mínima. */
     private BigDecimal montoMinimo;
 
+    /** Null si el beneficio no pide ninguna suscripción. */
+    private String suscripcionId;
+
     /** Sin filas en {@code beneficio_dia}: vale todos los días, igual que en el dominio. */
     @ElementCollection
     @CollectionTable(name = "beneficio_dia", joinColumns = @JoinColumn(name = "beneficio_id"))
@@ -86,6 +89,6 @@ abstract class BeneficioEntidad {
     protected Condiciones condiciones() {
         Set<DayOfWeek> copia = dias.isEmpty() ? EnumSet.noneOf(DayOfWeek.class) : EnumSet.copyOf(dias);
         return new Condiciones(comercioId, new Alcance(medioDePagoId, emisorId, red, tipoMedio),
-                copia, vigenciaDesde, vigenciaHasta, montoMinimo);
+                copia, vigenciaDesde, vigenciaHasta, montoMinimo, suscripcionId);
     }
 }

@@ -4,9 +4,11 @@ import com.cuotify.aplicacion.Catalogos;
 import com.cuotify.aplicacion.RepositorioDeBeneficios;
 import com.cuotify.aplicacion.RepositorioDeComercios;
 import com.cuotify.aplicacion.RepositorioDeMediosDePago;
+import com.cuotify.aplicacion.RepositorioDeSuscripciones;
 import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Emisor;
 import com.cuotify.dominio.MedioDePago;
+import com.cuotify.dominio.Suscripcion;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,17 +40,23 @@ class ConfiguracionJpa {
     }
 
     @Bean
+    RepositorioDeSuscripciones repositorioDeSuscripciones(SpringDataRepositorios.Suscripciones suscripciones) {
+        return id -> suscripciones.findById(id).map(SuscripcionEntidad::aDominio);
+    }
+
+    @Bean
     RepositorioDeBeneficios repositorioDeBeneficios(SpringDataRepositorios.Beneficios beneficios) {
         return comercioId -> beneficios.findByComercioId(comercioId).stream()
                 .map(BeneficioEntidad::aDominio)
                 .toList();
     }
 
-    /** Tres métodos: no entra en una lambda, va como clase anónima. */
+    /** Varios métodos: no entra en una lambda, va como clase anónima. */
     @Bean
     Catalogos catalogos(SpringDataRepositorios.Comercios comercios,
                         SpringDataRepositorios.MediosDePago medios,
-                        SpringDataRepositorios.Emisores emisores) {
+                        SpringDataRepositorios.Emisores emisores,
+                        SpringDataRepositorios.Suscripciones suscripciones) {
         return new Catalogos() {
             @Override
             public List<Comercio> comercios() {
@@ -63,6 +71,11 @@ class ConfiguracionJpa {
             @Override
             public List<Emisor> emisores() {
                 return emisores.findAll().stream().map(EmisorEntidad::aDominio).toList();
+            }
+
+            @Override
+            public List<Suscripcion> suscripciones() {
+                return suscripciones.findAll().stream().map(SuscripcionEntidad::aDominio).toList();
             }
         };
     }

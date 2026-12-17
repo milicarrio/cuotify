@@ -1,0 +1,4 @@
+# Catálogo de suscripciones de EJEMPLO para probar Cuotify: planes pagos que
+# habilitan promos propias. Las promos que las piden están en beneficios-ejemplo.csv.
+id,nombre
+plan-turbo,Plan Turbo (Naranja X)

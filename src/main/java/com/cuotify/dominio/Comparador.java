@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Responde la pregunta central de Cuotify: de los medios de pago que tengo,
@@ -41,20 +42,30 @@ public final class Comparador {
      * @param mediosDisponibles medios de pago que tiene el usuario
      * @param beneficios        beneficios conocidos; puede incluir otros comercios,
      *                          medios o fechas, se filtran acá
+     * @param suscripciones     ids de las suscripciones que tiene el usuario; vacío si ninguna
      * @return un resultado por cada medio de pago, incluso los que no tienen
      *         beneficio, del más conveniente al menos conveniente
      */
     public List<ResultadoComparacion> comparar(Compra compra,
                                                List<MedioDePago> mediosDisponibles,
-                                               List<Beneficio> beneficios) {
+                                               List<Beneficio> beneficios,
+                                               Set<String> suscripciones) {
         Objects.requireNonNull(compra, "la compra no puede ser null");
         Objects.requireNonNull(mediosDisponibles, "los medios disponibles no pueden ser null");
         Objects.requireNonNull(beneficios, "los beneficios no pueden ser null");
+        Objects.requireNonNull(suscripciones, "las suscripciones no pueden ser null: si no hay, va vacío");
 
         return mediosDisponibles.stream()
-                .map(medio -> evaluar(compra, medio, beneficios))
+                .map(medio -> evaluar(compra, medio, beneficios, suscripciones))
                 .sorted(MAS_CONVENIENTE_PRIMERO)
                 .toList();
+    }
+
+    /** Como {@link #comparar(Compra, List, List, Set)}, para un usuario sin suscripciones. */
+    public List<ResultadoComparacion> comparar(Compra compra,
+                                               List<MedioDePago> mediosDisponibles,
+                                               List<Beneficio> beneficios) {
+        return comparar(compra, mediosDisponibles, beneficios, Set.of());
     }
 
     /** El medio de pago más conveniente, o vacío si no hay medios disponibles. */
@@ -65,9 +76,10 @@ public final class Comparador {
     }
 
     /** Evalúa un medio de pago puntual, quedándose con su mejor beneficio aplicable. */
-    private ResultadoComparacion evaluar(Compra compra, MedioDePago medio, List<Beneficio> beneficios) {
+    private ResultadoComparacion evaluar(Compra compra, MedioDePago medio, List<Beneficio> beneficios,
+                                         Set<String> suscripciones) {
         return beneficios.stream()
-                .filter(beneficio -> beneficio.aplicaA(compra, medio))
+                .filter(beneficio -> beneficio.aplicaA(compra, medio, suscripciones))
                 .map(beneficio -> new ResultadoComparacion(
                         medio,
                         compra.monto(),

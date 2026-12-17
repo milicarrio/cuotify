@@ -18,6 +18,7 @@ import com.cuotify.dominio.Condiciones;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
 import com.cuotify.dominio.Relevamiento;
+import com.cuotify.dominio.Suscripcion;
 import com.cuotify.dominio.TasaMensual;
 import com.cuotify.dominio.TipoMedioDePago;
 import java.math.BigDecimal;
@@ -69,6 +70,8 @@ class ComparacionControllerTest {
                     id -> Optional.of(CARREFOUR).filter(c -> c.id().equals(id)),
                     id -> Optional.ofNullable(medios.get(id)),
                     comercioId -> beneficios,
+                    id -> Optional.of(new Suscripcion("plan-turbo", "Plan Turbo (Naranja X)"))
+                            .filter(s -> s.id().equals(id)),
                     TasaMensual.dePorcentaje("4"),
                     Clock.fixed(HOY.atStartOfDay(cordoba).toInstant(), cordoba));
         }
@@ -107,7 +110,15 @@ class ComparacionControllerTest {
                     .andExpect(jsonPath("$.resultados[1].beneficio.porcentaje").value(10))
                     .andExpect(jsonPath("$.resultados[1].beneficio.tope").value(nullValue()))
                     // Como el tope: sin compra mínima, el campo está y vale null.
-                    .andExpect(jsonPath("$.resultados[1].beneficio.montoMinimo").value(nullValue()));
+                    .andExpect(jsonPath("$.resultados[1].beneficio.montoMinimo").value(nullValue()))
+                    .andExpect(jsonPath("$.resultados[1].beneficio.suscripcionRequerida").value(nullValue()));
+        }
+
+        @Test
+        @DisplayName("recibe las suscripciones de quien consulta")
+        void conSuscripciones() throws Exception {
+            consultar("comercio=carrefour&monto=60000&medios=naranja-x&suscripciones=plan-turbo")
+                    .andExpect(status().isOk());
         }
 
         @Test
@@ -177,6 +188,13 @@ class ComparacionControllerTest {
                     "comercio \"jumbo\" desconocido; medio de pago \"uala\" desconocido")
                     .andExpect(jsonPath("$.errores").value(contains(
                             "comercio \"jumbo\" desconocido", "medio de pago \"uala\" desconocido")));
+        }
+
+        @Test
+        @DisplayName("una suscripción desconocida")
+        void suscripcionDesconocida() throws Exception {
+            esperarError("comercio=carrefour&monto=60000&medios=naranja-x&suscripciones=plan-trubo",
+                    "suscripción \"plan-trubo\" desconocida");
         }
 
         @Test

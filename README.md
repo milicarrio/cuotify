@@ -88,8 +88,8 @@ curl "http://localhost:8080/api/comparaciones?comercio=carrefour&monto=60000&med
 
 ## API
 
-`GET /api/comercios`, `GET /api/medios-de-pago` y `GET /api/emisores` devuelven
-los catálogos ordenados por nombre, para armar formularios.
+`GET /api/comercios`, `GET /api/medios-de-pago`, `GET /api/emisores` y
+`GET /api/suscripciones` devuelven los catálogos ordenados por nombre, para armar formularios.
 
 `GET /api/comparaciones`
 
@@ -100,6 +100,7 @@ los catálogos ordenados por nombre, para armar formularios.
 | `medios` | sí | `naranja-x,mercado-pago` | ids de los medios de pago del usuario |
 | `fecha` | no | `2026-12-09` | ISO 8601; por defecto, hoy en hora de Córdoba |
 | `tasa` | no | `4` | porcentaje mensual; por defecto, `cuotify.tasa-mensual` |
+| `suscripciones` | no | `plan-turbo` | ids de las suscripciones del usuario; por defecto, ninguna |
 
 Respuesta (resumida), del medio más conveniente al menos conveniente:
 
@@ -113,6 +114,7 @@ Respuesta (resumida), del medio más conveniente al menos conveniente:
       "ahorro": 9000.00, "costoEnPesosDeHoy": 51000.00,
       "beneficio": { "tipo": "DESCUENTO", "porcentaje": 15, "tope": null,
                      "alcance": { "medioDePagoId": "mercado-pago" }, "montoMinimo": 20000,
+                     "suscripcionRequerida": null,
                      "relevamiento": { "fuente": "ejemplo ficticio", "fecha": "2026-11-28" } } },
     { "medioDePago": { "id": "naranja-x", "nombre": "Naranja X", "tipo": "TARJETA_CREDITO",
                        "emisorId": "naranja-x", "red": "VISA" },
@@ -130,6 +132,10 @@ filtran: `{ "medioDePagoId": "naranja-x" }` es una promo de esa tarjeta;
 
 `montoMinimo` es la compra mínima para que la promo aplique, inclusive (`null` si
 no tiene): con una compra menor, ese medio queda sin beneficio.
+
+`suscripcionRequerida` es el id de la suscripción que pide la promo, como el Plan
+Turbo de Naranja X (`null` si no pide ninguna). La promo solo aplica si ese id
+está en el parámetro `suscripciones`; un id que no existe es un 400, no se ignora.
 
 `relevamiento` dice de dónde salió el dato de la promo (texto o URL) y cuándo se
 chequeó por última vez. No es la vigencia: sirve para saber qué tan confiable es
@@ -316,6 +322,16 @@ depende de qué parte del ticket sean esos productos, y eso no lo sabe ni quien
 compra al decidir con qué pagar. Mostrar un ahorro "de hasta" rompería el ranking,
 que compara ahorros seguros, así que esas promos no se cargan.
 
+**Lo que depende de la compra va en la promo; lo que depende de quien compra,
+en la consulta.** Algunas promos piden una suscripción paga, como el Plan Turbo de
+Naranja X. Cargarlas como si cualquiera con la tarjeta las tuviera mostraba ahorros
+falsos a quien no está suscripto. La compra mínima se decide con la compra (el
+monto), así que vive en `Condiciones` y se resuelve sola. La suscripción es de la
+persona, no de la compra: no va en `Compra`, sino que quien consulta la declara,
+igual que declara qué medios de pago tiene. Sin declarar nada se asume que no tiene
+ninguna, que es lo prudente. El costo de la suscripción no se descuenta del ahorro:
+si ya la pagás, no cambia con qué te conviene pagar hoy.
+
 **El arranque se midió con los recursos de producción.** El plan gratis de Render
 da 0,1 CPU y 512 MB. Con esos mismos límites en Docker
 (`--cpus=0.1 --memory=512m`), la app tardaba 217 segundos en responder. La imagen
@@ -335,28 +351,32 @@ interna.
 ## Formato del CSV
 
 ```csv
-tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado,minimo
-DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026,
-DESCUENTO,cordiez,,galicia,,,20,4000,,JUE|VIE,01/12/2026,15/12/2026,ejemplo ficticio,,20000
-CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026,,,
+tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado,minimo,suscripcion
+DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026,ejemplo ficticio,28/11/2026,,
+DESCUENTO,cordiez,,galicia,,,20,4000,,JUE|VIE,01/12/2026,15/12/2026,ejemplo ficticio,,20000,
+CUOTAS,cordiez,,,VISA,TARJETA_CREDITO,,,3,,01/12/2026,31/12/2026,,,,
+DESCUENTO,cordiez,naranja-x,,,,25,,,MAR,01/12/2026,31/12/2026,,,,plan-turbo
 ```
 
 - `tipo` es `DESCUENTO` o `CUOTAS`. Las columnas que no corresponden al tipo quedan vacías.
 - A qué medios aplica: un `medio_de_pago_id` puntual (solo), o una combinación de
   `emisor_id`, `red` y `tipo_medio`. Las vacías no filtran; al menos una va completa.
-  En el ejemplo: una tarjeta, todas las del Galicia y cualquier crédito Visa.
+  En el ejemplo: una tarjeta, todas las del Galicia, cualquier crédito Visa y una
+  tarjeta con suscripción.
 - `dias`: `LUN`, `MAR`, `MIE`, `JUE`, `VIE`, `SAB`, `DOM`, separados por `|`. Vacío significa todos los días.
 - `fuente` (texto o URL, **sin comas**) y `relevado` (cuándo se chequeó el dato)
   son opcionales.
 - `minimo`: compra mínima para que la promo aplique, inclusive; vacía si no tiene.
-- Las columnas `fuente`, `relevado` y `minimo` también son opcionales en el
-  encabezado, en ese orden: un archivo que termina en `hasta` o en `relevado`
-  carga igual.
+- `suscripcion`: id del catálogo de suscripciones que hay que tener; vacía si la
+  promo no pide ninguna.
+- Las columnas `fuente`, `relevado`, `minimo` y `suscripcion` también son
+  opcionales en el encabezado, en ese orden: un archivo que termina en `hasta`,
+  `relevado` o `minimo` carga igual.
 - Fechas en `dd/mm/aaaa`, con dos dígitos para día y mes. La vigencia incluye las dos puntas.
 - Decimales con punto. Se ignoran las líneas en blanco y las que empiezan con `#`.
 
-Los comercios, los emisores y los medios de pago tienen sus propios catálogos,
-con el mismo estilo y ids que no se pueden repetir:
+Los comercios, los emisores, los medios de pago y las suscripciones tienen sus
+propios catálogos, con el mismo estilo y ids que no se pueden repetir:
 
 ```csv
 id,nombre,rubro
@@ -366,6 +386,11 @@ carrefour,Carrefour,Supermercado
 ```csv
 id,nombre
 galicia,Banco Galicia
+```
+
+```csv
+id,nombre
+plan-turbo,Plan Turbo (Naranja X)
 ```
 
 ```csv
@@ -402,11 +427,11 @@ arrancar, una promo mal cargada rompe el build antes de llegar a producción.
 - [x] Promos por emisor, por red y por tipo de medio, además de por tarjeta
 - [x] Página de prueba que consume la API
 - [x] Desplegada en Render, con despliegue continuo después del CI
+- [x] Promos con compra mínima y promos que piden una suscripción
 - [ ] PostgreSQL también en producción
 
 Fuera de alcance por ahora: promociones combinadas (por ejemplo, descuento más
-cuotas), descuentos solo en productos seleccionados y promos que requieren una
-suscripción.
+cuotas) y descuentos solo en productos seleccionados.
 
 ## Uso de IA
 

@@ -40,7 +40,7 @@ class DocumentacionApiTest {
                 // Los nombres salen del código compilado con -parameters. Si se pierden,
                 // Swagger mostraría arg0, arg1... y "Try it out" mandaría una consulta rota.
                 .andExpect(jsonPath(OPERACION + ".parameters[*].name")
-                        .value(contains("comercio", "monto", "medios", "fecha", "tasa")))
+                        .value(contains("comercio", "monto", "medios", "fecha", "tasa", "suscripciones")))
                 .andExpect(jsonPath(OPERACION + ".parameters[?(@.required == true)].name")
                         .value(contains("comercio", "monto", "medios")))
                 .andExpect(jsonPath(OPERACION + ".responses['200']").exists())
@@ -74,6 +74,17 @@ class DocumentacionApiTest {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(jsonPath("$.components.schemas.DescuentoJson.properties.montoMinimo.type").value("number"))
                 .andExpect(jsonPath("$.components.schemas.CuotasJson.properties.montoMinimo.type").value("number"));
+    }
+
+    @Test
+    @DisplayName("documenta el parámetro de suscripciones y la suscripción que pide cada beneficio")
+    void suscripciones() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/comparaciones'].get.parameters[?(@.name == 'suscripciones')].required")
+                        .value(contains(false)))
+                .andExpect(jsonPath("$.components.schemas.DescuentoJson.properties.suscripcionRequerida.type").value("string"))
+                .andExpect(jsonPath("$.components.schemas.CuotasJson.properties.suscripcionRequerida.type").value("string"))
+                .andExpect(jsonPath("$.paths['/api/suscripciones'].get").exists());
     }
 
     @Test

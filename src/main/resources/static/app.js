@@ -5,6 +5,7 @@
 // nombre trajera HTML, se mostraría como texto y no se ejecutaría (evita XSS).
 
 const MEDIOS_GUARDADOS = "cuotify.medios";
+const SUSCRIPCIONES_GUARDADAS = "cuotify.suscripciones";
 
 const pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });
 
@@ -34,12 +35,15 @@ async function pedir(url) {
 // --- Formulario --------------------------------------------------------------
 
 let nombreDeEmisor = {};
+let nombreDeSuscripcion = {};
 
 async function cargarCatalogos() {
-    const [comercios, medios, emisores] = await Promise.all([
-        pedir("/api/comercios"), pedir("/api/medios-de-pago"), pedir("/api/emisores")]);
+    const [comercios, medios, emisores, suscripciones] = await Promise.all([
+        pedir("/api/comercios"), pedir("/api/medios-de-pago"), pedir("/api/emisores"),
+        pedir("/api/suscripciones")]);
 
     nombreDeEmisor = Object.fromEntries(emisores.map((e) => [e.id, e.nombre]));
+    nombreDeSuscripcion = Object.fromEntries(suscripciones.map((s) => [s.id, s.nombre]));
 
     for (const comercio of comercios) {
         const opcion = elemento("option", comercio.nombre);
@@ -54,15 +58,17 @@ async function cargarCatalogos() {
         if (delEmisor.length === 0) continue;
         $("medios").append(elemento("div", emisor.nombre, "grupo"));
         for (const medio of delEmisor) {
-            const casilla = elemento("input");
-            casilla.type = "checkbox";
-            casilla.value = medio.id;
-            casilla.checked = guardados.size === 0 || guardados.has(medio.id);
-            const etiqueta = elemento("label");
-            etiqueta.append(casilla, " " + medio.nombre);
-            $("medios").append(etiqueta);
+            $("medios").append(casilla(medio, guardados.size === 0 || guardados.has(medio.id)));
         }
     }
+
+    // Las suscripciones arrancan sin tildar: se pagan aparte, y suponer que alguien
+    // tiene una mostraría ahorros que no va a tener.
+    const suscripcionesGuardadas = new Set(JSON.parse(localStorage.getItem(SUSCRIPCIONES_GUARDADAS) ?? "[]"));
+    for (const suscripcion of suscripciones) {
+        $("suscripciones").append(casilla(suscripcion, suscripcionesGuardadas.has(suscripcion.id)));
+    }
+    $("grupo-suscripciones").hidden = suscripciones.length === 0;
 
     // Hoy, en la fecha local del navegador.
     const hoy = new Date();
@@ -70,6 +76,17 @@ async function cargarCatalogos() {
     $("fecha").value = hoy.toISOString().slice(0, 10);
 
     $("comparar").disabled = false;
+}
+
+/** Una casilla con su etiqueta, para algo del catálogo que tiene id y nombre. */
+function casilla({ id, nombre }, tildada) {
+    const entrada = elemento("input");
+    entrada.type = "checkbox";
+    entrada.value = id;
+    entrada.checked = tildada;
+    const etiqueta = elemento("label");
+    etiqueta.append(entrada, " " + nombre);
+    return etiqueta;
 }
 
 /** Mensaje mientras se espera a la API; sin texto, se oculta. */
@@ -84,6 +101,8 @@ async function comparar(evento) {
     evento.preventDefault();
     const medios = [...document.querySelectorAll("#medios input:checked")].map((c) => c.value);
     localStorage.setItem(MEDIOS_GUARDADOS, JSON.stringify(medios));
+    const suscripciones = [...document.querySelectorAll("#suscripciones input:checked")].map((c) => c.value);
+    localStorage.setItem(SUSCRIPCIONES_GUARDADAS, JSON.stringify(suscripciones));
 
     const parametros = new URLSearchParams({
         comercio: $("comercio").value,
@@ -92,6 +111,7 @@ async function comparar(evento) {
     });
     // Sin medios tildados no se manda el parámetro: la API responde el 400, y se muestra.
     for (const medio of medios) parametros.append("medios", medio);
+    for (const suscripcion of suscripciones) parametros.append("suscripciones", suscripcion);
     if ($("tasa").value) parametros.set("tasa", $("tasa").value);
 
     $("comparar").disabled = true;
@@ -172,7 +192,9 @@ function describir(beneficio) {
         ? `${beneficio.porcentaje}% de descuento` + (beneficio.tope === null ? "" : `, tope ${pesos.format(beneficio.tope)}`)
         : `${beneficio.cuotas} cuotas sin interés`;
     const minimo = beneficio.montoMinimo === null ? "" : `, compra mínima ${pesos.format(beneficio.montoMinimo)}`;
-    return `${que}${minimo} · ${describirAlcance(beneficio.alcance)}`;
+    const suscripcion = beneficio.suscripcionRequerida === null ? ""
+        : `, con ${nombreDeSuscripcion[beneficio.suscripcionRequerida] ?? beneficio.suscripcionRequerida}`;
+    return `${que}${minimo}${suscripcion} · ${describirAlcance(beneficio.alcance)}`;
 }
 
 /** {"emisorId":"galicia"} → "promo para todos los medios de pago de Banco Galicia". */

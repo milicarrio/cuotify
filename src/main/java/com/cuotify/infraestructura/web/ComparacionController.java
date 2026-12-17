@@ -22,8 +22,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * {@code GET /api/comparaciones?comercio=carrefour&monto=60000&medios=naranja-x,mercado-pago}
  *
- * <p>Opcionales: {@code fecha} (aaaa-mm-dd, por defecto hoy) y {@code tasa}
- * (porcentaje mensual, por defecto el configurado).
+ * <p>Opcionales: {@code fecha} (aaaa-mm-dd, por defecto hoy), {@code tasa}
+ * (porcentaje mensual, por defecto el configurado) y {@code suscripciones} (las
+ * que tiene quien consulta, por defecto ninguna).
  *
  * <p>Es GET porque consultar no cambia nada en el servidor: la misma URL da la
  * misma respuesta, se puede guardar como link y se puede cachear.
@@ -81,7 +82,7 @@ public class ComparacionController {
     // "properties" que en el JSON real no existe (Spring lo aplana). Los ejemplos sí son fieles.
     @ApiResponse(responseCode = "400",
             description = "Consulta inválida, en formato ProblemDetail (RFC 9457): comercio o medio de pago "
-                    + "desconocido, monto no positivo, falta un parámetro o tiene un formato incorrecto. "
+                    + "desconocido, suscripción desconocida, monto no positivo, falta un parámetro o tiene un formato incorrecto. "
                     + "Si hay ids desconocidos, `errores` los lista todos juntos.",
             content = @Content(mediaType = "application/problem+json", examples = {
                     @ExampleObject(name = "ids desconocidos", value = EJEMPLO_IDS_DESCONOCIDOS),
@@ -106,10 +107,15 @@ public class ComparacionController {
 
             @Parameter(description = "Tasa mensual en porcentaje (4 = 4%) para traer las cuotas a pesos de hoy. "
                     + "Por defecto, la configurada.")
-            @RequestParam(required = false) BigDecimal tasa) {
+            @RequestParam(required = false) BigDecimal tasa,
+
+            @Parameter(description = "Ids de las suscripciones que tiene quien consulta (ver /api/suscripciones): "
+                    + "las promos que piden una solo aplican si está acá. Por defecto, ninguna.",
+                    example = "[\"plan-turbo\"]")
+            @RequestParam(required = false) List<String> suscripciones) {
 
         return RespuestaComparacion.de(compararMediosDePago.ejecutar(
-                consulta(comercio, monto, medios, fecha, tasa)));
+                consulta(comercio, monto, medios, fecha, tasa, suscripciones)));
     }
 
     /**
@@ -119,10 +125,10 @@ public class ComparacionController {
      * IllegalArgumentException, para no disfrazar de 400 un error de programación.
      */
     private static ConsultaDeComparacion consulta(String comercio, BigDecimal monto, List<String> medios,
-                                                  LocalDate fecha, BigDecimal tasa) {
+                                                  LocalDate fecha, BigDecimal tasa, List<String> suscripciones) {
         try {
             return new ConsultaDeComparacion(comercio, monto, medios, fecha,
-                    tasa == null ? null : TasaMensual.dePorcentaje(tasa.toPlainString()));
+                    tasa == null ? null : TasaMensual.dePorcentaje(tasa.toPlainString()), suscripciones);
         } catch (IllegalArgumentException e) {
             throw new ConsultaInvalidaException(List.of(e.getMessage()));
         }

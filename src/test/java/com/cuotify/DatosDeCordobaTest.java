@@ -32,5 +32,6 @@ class DatosDeCordobaTest {
         mvc.perform(get("/api/comercios")).andExpect(status().isOk());
         mvc.perform(get("/api/medios-de-pago")).andExpect(status().isOk());
         mvc.perform(get("/api/emisores")).andExpect(status().isOk());
+        mvc.perform(get("/api/suscripciones")).andExpect(status().isOk());
     }
 }

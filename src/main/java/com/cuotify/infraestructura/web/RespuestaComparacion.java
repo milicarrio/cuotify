@@ -41,6 +41,9 @@ public record RespuestaComparacion(ComercioJson comercio,
     private static final String MINIMO =
             "Compra mínima en pesos para que el beneficio aplique, inclusive; null si no tiene";
 
+    private static final String SUSCRIPCION =
+            "Id de la suscripción que hay que tener para que el beneficio aplique; null si no pide ninguna";
+
     static RespuestaComparacion de(Comparacion comparacion) {
         var compra = comparacion.compra();
         return new RespuestaComparacion(
@@ -156,6 +159,8 @@ public record RespuestaComparacion(ComercioJson comercio,
 
         BigDecimal montoMinimo();
 
+        String suscripcionRequerida();
+
         RelevamientoJson relevamiento();
 
         /** Tercer switch exhaustivo sobre Beneficio: un tipo nuevo no compila hasta tener su JSON. */
@@ -163,12 +168,14 @@ public record RespuestaComparacion(ComercioJson comercio,
             Condiciones condiciones = beneficio.condiciones();
             AlcanceJson alcance = AlcanceJson.de(condiciones.alcance());
             BigDecimal minimo = condiciones.montoMinimo() == null ? null : sinCerosDeMas(condiciones.montoMinimo());
+            String suscripcion = condiciones.suscripcionRequerida();
             RelevamientoJson relevamiento = RelevamientoJson.de(beneficio.relevamiento());
             return switch (beneficio) {
                 case BeneficioDescuento descuento -> new DescuentoJson(
                         sinCerosDeMas(descuento.porcentajeDescuento()), descuento.topeReintegro(), alcance,
-                        minimo, relevamiento);
-                case BeneficioCuotas cuotas -> new CuotasJson(cuotas.cantidadCuotas(), alcance, minimo, relevamiento);
+                        minimo, suscripcion, relevamiento);
+                case BeneficioCuotas cuotas -> new CuotasJson(cuotas.cantidadCuotas(), alcance, minimo, suscripcion,
+                        relevamiento);
             };
         }
     }
@@ -181,6 +188,8 @@ public record RespuestaComparacion(ComercioJson comercio,
                                 AlcanceJson alcance,
                                 @Schema(description = MINIMO, example = "20000")
                                 BigDecimal montoMinimo,
+                                @Schema(description = SUSCRIPCION, example = "plan-turbo")
+                                String suscripcionRequerida,
                                 @JsonInclude(JsonInclude.Include.NON_NULL)
                                 RelevamientoJson relevamiento) implements BeneficioJson {
         @Override
@@ -195,6 +204,8 @@ public record RespuestaComparacion(ComercioJson comercio,
                              AlcanceJson alcance,
                              @Schema(description = MINIMO, example = "20000")
                              BigDecimal montoMinimo,
+                             @Schema(description = SUSCRIPCION, example = "plan-turbo")
+                             String suscripcionRequerida,
                              @JsonInclude(JsonInclude.Include.NON_NULL)
                              RelevamientoJson relevamiento) implements BeneficioJson {
         @Override

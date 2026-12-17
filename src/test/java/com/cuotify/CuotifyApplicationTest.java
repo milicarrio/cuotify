@@ -97,6 +97,22 @@ class CuotifyApplicationTest {
     }
 
     @Test
+    @DisplayName("de punta a punta: una promo que pide una suscripción aplica solo si se la declara")
+    void suscripcion() throws Exception {
+        // Martes 15/12/2026 en Cordiez, $10.000, con Naranja X: el 25% pide el Plan Turbo.
+        // Sin él, Naranja X se queda con las 3 cuotas de "crédito Visa".
+        mvc.perform(get("/api/comparaciones?comercio=cordiez&monto=10000&medios=naranja-x&fecha=2026-12-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultados[0].beneficio.tipo").value("CUOTAS"));
+        mvc.perform(get("/api/comparaciones?comercio=cordiez&monto=10000&medios=naranja-x&fecha=2026-12-15"
+                        + "&suscripciones=plan-turbo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultados[0].beneficio.porcentaje").value(25))
+                .andExpect(jsonPath("$.resultados[0].beneficio.suscripcionRequerida").value("plan-turbo"))
+                .andExpect(jsonPath("$.resultados[0].ahorro").value(2500.00));
+    }
+
+    @Test
     @DisplayName("de punta a punta: los catálogos salen de los CSV de ejemplo")
     void catalogos() throws Exception {
         mvc.perform(get("/api/comercios")).andExpect(jsonPath("$.length()").value(2));
@@ -104,6 +120,9 @@ class CuotifyApplicationTest {
         mvc.perform(get("/api/emisores"))
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].nombre").value("Banco Galicia"));
+        mvc.perform(get("/api/suscripciones"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value("plan-turbo"));
     }
 
     @Test

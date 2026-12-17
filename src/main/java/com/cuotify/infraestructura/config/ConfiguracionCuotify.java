@@ -4,6 +4,7 @@ import com.cuotify.aplicacion.CompararMediosDePago;
 import com.cuotify.aplicacion.RepositorioDeBeneficios;
 import com.cuotify.aplicacion.RepositorioDeComercios;
 import com.cuotify.aplicacion.RepositorioDeMediosDePago;
+import com.cuotify.aplicacion.RepositorioDeSuscripciones;
 import com.cuotify.dominio.TasaMensual;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -39,9 +40,10 @@ public class ConfiguracionCuotify {
     CompararMediosDePago compararMediosDePago(RepositorioDeComercios comercios,
                                               RepositorioDeMediosDePago medios,
                                               RepositorioDeBeneficios beneficios,
+                                              RepositorioDeSuscripciones suscripciones,
                                               PropiedadesCuotify propiedades,
                                               Clock reloj) {
         TasaMensual tasaPorDefecto = TasaMensual.dePorcentaje(propiedades.tasaMensual().toPlainString());
-        return new CompararMediosDePago(comercios, medios, beneficios, tasaPorDefecto, reloj);
+        return new CompararMediosDePago(comercios, medios, beneficios, suscripciones, tasaPorDefecto, reloj);
     }
 }

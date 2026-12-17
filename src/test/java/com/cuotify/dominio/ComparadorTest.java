@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -200,6 +201,59 @@ class ComparadorTest {
     }
 
     @Nested
+    @DisplayName("promos con suscripción")
+    class PromosConSuscripcion {
+
+        /** 25% de Naranja X que pide el Plan Turbo. */
+        private static final Beneficio CON_PLAN_TURBO = new BeneficioDescuento(new Condiciones("carrefour",
+                Alcance.delMedio("naranja-x"), null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31),
+                null, "plan-turbo"), new BigDecimal("25"), null);
+
+        @Test
+        @DisplayName("con la suscripción, la promo compite como cualquier otra")
+        void conLaSuscripcion() {
+            List<ResultadoComparacion> resultados = AL_4_POR_CIENTO.comparar(COMPRA, TODOS,
+                    List.of(CON_PLAN_TURBO, descuento(MERCADO_PAGO, "15", null)), Set.of("plan-turbo"));
+
+            // 25% de 60000 = 15000 le gana al 15% = 9000
+            assertEquals(NARANJA, resultados.get(0).medioDePago());
+            assertSame(CON_PLAN_TURBO, resultados.get(0).beneficio());
+        }
+
+        @Test
+        @DisplayName("sin la suscripción, la promo no cuenta y ese medio puede quedar sin beneficio")
+        void sinLaSuscripcion() {
+            List<ResultadoComparacion> resultados = AL_4_POR_CIENTO.comparar(COMPRA, TODOS,
+                    List.of(CON_PLAN_TURBO, descuento(MERCADO_PAGO, "15", null)), Set.of());
+
+            assertEquals(MERCADO_PAGO, resultados.get(0).medioDePago());
+            ResultadoComparacion naranja = resultados.stream()
+                    .filter(r -> r.medioDePago().equals(NARANJA)).findFirst().orElseThrow();
+            assertFalse(naranja.tieneBeneficio());
+        }
+
+        @Test
+        @DisplayName("sin la suscripción, el medio se queda con su mejor promo sin requisito")
+        void caeALaPromoSinRequisito() {
+            Beneficio sinRequisito = descuento(NARANJA, "10", null);
+
+            ResultadoComparacion resultado = AL_4_POR_CIENTO.comparar(
+                    COMPRA, List.of(NARANJA), List.of(CON_PLAN_TURBO, sinRequisito), Set.of()).get(0);
+
+            assertSame(sinRequisito, resultado.beneficio());
+        }
+
+        @Test
+        @DisplayName("comparar sin decir las suscripciones es compararlas sin ninguna")
+        void sinDecirLasSuscripciones() {
+            ResultadoComparacion resultado = AL_4_POR_CIENTO.comparar(
+                    COMPRA, List.of(NARANJA), List.of(CON_PLAN_TURBO)).get(0);
+
+            assertFalse(resultado.tieneBeneficio());
+        }
+    }
+
+    @Nested
     @DisplayName("mejor opción")
     class MejorOpcion {
 
@@ -228,6 +282,7 @@ class ComparadorTest {
         assertThrows(NullPointerException.class, () -> AL_4_POR_CIENTO.comparar(null, TODOS, List.of()));
         assertThrows(NullPointerException.class, () -> AL_4_POR_CIENTO.comparar(COMPRA, null, List.of()));
         assertThrows(NullPointerException.class, () -> AL_4_POR_CIENTO.comparar(COMPRA, TODOS, null));
+        assertThrows(NullPointerException.class, () -> AL_4_POR_CIENTO.comparar(COMPRA, TODOS, List.of(), null));
     }
 
     private static ResultadoComparacion soloNaranja(Comparador comparador, List<Beneficio> beneficios) {

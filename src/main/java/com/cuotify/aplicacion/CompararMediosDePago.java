@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Caso de uso: "¿con cuál de mis medios de pago me conviene pagar esta compra?".
@@ -31,6 +32,7 @@ public final class CompararMediosDePago {
     private final RepositorioDeComercios comercios;
     private final RepositorioDeMediosDePago mediosDePago;
     private final RepositorioDeBeneficios beneficios;
+    private final RepositorioDeSuscripciones suscripciones;
     private final TasaMensual tasaPorDefecto;
     private final Clock reloj;
 
@@ -40,17 +42,20 @@ public final class CompararMediosDePago {
     public CompararMediosDePago(RepositorioDeComercios comercios,
                                 RepositorioDeMediosDePago mediosDePago,
                                 RepositorioDeBeneficios beneficios,
+                                RepositorioDeSuscripciones suscripciones,
                                 TasaMensual tasaPorDefecto,
                                 Clock reloj) {
         this.comercios = Objects.requireNonNull(comercios, "el repositorio de comercios no puede ser null");
         this.mediosDePago = Objects.requireNonNull(mediosDePago, "el repositorio de medios no puede ser null");
         this.beneficios = Objects.requireNonNull(beneficios, "el repositorio de beneficios no puede ser null");
+        this.suscripciones = Objects.requireNonNull(suscripciones, "el repositorio de suscripciones no puede ser null");
         this.tasaPorDefecto = Objects.requireNonNull(tasaPorDefecto, "la tasa por defecto no puede ser null");
         this.reloj = Objects.requireNonNull(reloj, "el reloj no puede ser null");
     }
 
     /**
-     * @throws ConsultaInvalidaException si el comercio o algún medio de pago no existe,
+     * @throws ConsultaInvalidaException si el comercio, algún medio de pago o alguna
+     *                                   suscripción no existe,
      *                                   o si el dominio rechaza el monto
      */
     public Comparacion ejecutar(ConsultaDeComparacion consulta) {
@@ -71,6 +76,17 @@ public final class CompararMediosDePago {
                     () -> errores.add("medio de pago \"" + id + "\" desconocido"));
         }
 
+        // Una suscripción desconocida es un error y no se ignora: el resultado sería
+        // distinto del que quien consulta cree estar pidiendo.
+        Set<String> idsDeSuscripciones = new LinkedHashSet<>();
+        for (String id : new LinkedHashSet<>(consulta.suscripcionesIds())) {
+            if (suscripciones.buscarPorId(id).isPresent()) {
+                idsDeSuscripciones.add(id);
+            } else {
+                errores.add("suscripción \"" + id + "\" desconocida");
+            }
+        }
+
         if (!errores.isEmpty()) {
             throw new ConsultaInvalidaException(errores);
         }
@@ -87,7 +103,7 @@ public final class CompararMediosDePago {
 
         // El comparador es barato de crear y la tasa puede variar en cada consulta.
         List<ResultadoComparacion> resultados = new Comparador(new CalculadoraDeAhorro(tasa))
-                .comparar(compra, medios, beneficios.delComercio(compra.comercio().id()));
+                .comparar(compra, medios, beneficios.delComercio(compra.comercio().id()), idsDeSuscripciones);
 
         return new Comparacion(compra, tasa, resultados);
     }

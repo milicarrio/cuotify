@@ -16,6 +16,7 @@ import com.cuotify.dominio.Emisor;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
 import com.cuotify.dominio.Relevamiento;
+import com.cuotify.dominio.Suscripcion;
 import com.cuotify.dominio.TipoMedioDePago;
 import java.io.IOException;
 import java.io.StringReader;
@@ -135,7 +136,7 @@ class LectorCsvBeneficiosTest {
 
             List<Beneficio> beneficios = lector.leer(ejemplo);
 
-            assertEquals(6, beneficios.size());
+            assertEquals(7, beneficios.size());
             // Los datos son inventados, y la fuente lo dice: ninguna apunta a una promo real.
             assertTrue(beneficios.stream().map(Beneficio::relevamiento)
                     .allMatch(r -> r.fuente() == null || r.fuente().equals("ejemplo ficticio")));
@@ -281,7 +282,7 @@ class LectorCsvBeneficiosTest {
     @DisplayName("compra mínima")
     class CompraMinima {
 
-        private static final String COMPLETO = ENCABEZADO + "," + LectorCsvBeneficios.COLUMNAS_OPCIONALES;
+        private static final String COMPLETO = ENCABEZADO + ",fuente,relevado,minimo";
 
         @Test
         @DisplayName("lee el monto mínimo; vacío es sin mínimo")
@@ -318,6 +319,32 @@ class LectorCsvBeneficiosTest {
 
             assertEquals(1, errores.size());
             assertTrue(errores.get(0).startsWith("línea 1: encabezado inesperado"), errores.get(0));
+        }
+    }
+
+    @Nested
+    @DisplayName("suscripción requerida")
+    class SuscripcionRequerida {
+
+        private static final String COMPLETO = ENCABEZADO + "," + LectorCsvBeneficios.COLUMNAS_OPCIONALES;
+
+        @Test
+        @DisplayName("lee la suscripción; vacía es que no pide ninguna")
+        void leeLaSuscripcion() throws IOException {
+            List<Beneficio> beneficios = leer(COMPLETO,
+                    "DESCUENTO,carrefour,,naranja-x,,,25,,,MAR,01/12/2026,31/12/2026,,,,plan-turbo",
+                    "DESCUENTO,carrefour,,naranja-x,,,25,,,MAR,01/12/2026,31/12/2026,,,,");
+
+            assertEquals("plan-turbo", beneficios.get(0).condiciones().suscripcionRequerida());
+            assertNull(beneficios.get(1).condiciones().suscripcionRequerida());
+        }
+
+        @Test
+        @DisplayName("un archivo cuyo encabezado termina en minimo carga igual, sin suscripciones")
+        void sinLaColumna() throws IOException {
+            assertNull(leer(ENCABEZADO + ",fuente,relevado,minimo",
+                    "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,,,20000")
+                    .get(0).condiciones().suscripcionRequerida());
         }
     }
 
@@ -405,7 +432,7 @@ class LectorCsvBeneficiosTest {
     class Catalogos {
 
         private final LectorCsvBeneficios conCatalogos =
-                new LectorCsvBeneficios(Set.of("carrefour"), Set.of("naranja-x"), Set.of("galicia"));
+                new LectorCsvBeneficios(Set.of("carrefour"), Set.of("naranja-x"), Set.of("galicia"), Set.of("plan-turbo"));
 
         private List<String> erroresConCatalogos(String... lineas) {
             return assertThrows(ArchivoCsvInvalidoException.class,
@@ -442,6 +469,14 @@ class LectorCsvBeneficiosTest {
         }
 
         @Test
+        @DisplayName("informa una suscripción que no está en el catálogo")
+        void suscripcionDesconocida() {
+            assertEquals(List.of("línea 2: suscripción \"plan-trubo\" no está en el catálogo de suscripciones"),
+                    erroresConCatalogos(ENCABEZADO + "," + LectorCsvBeneficios.COLUMNAS_OPCIONALES,
+                            "CUOTAS,carrefour,naranja-x,,,,,,6,,01/12/2026,31/12/2026,,,,plan-trubo"));
+        }
+
+        @Test
         @DisplayName("los archivos de ejemplo del proyecto son coherentes entre sí")
         void ejemplosCoherentes() throws IOException, URISyntaxException {
             Set<String> comercios = new LectorCsvComercios().leer(recurso("/comercios-ejemplo.csv")).stream()
@@ -451,7 +486,10 @@ class LectorCsvBeneficiosTest {
             Set<String> medios = new LectorCsvMediosDePago(emisores).leer(recurso("/medios-de-pago-ejemplo.csv"))
                     .stream().map(MedioDePago::id).collect(Collectors.toSet());
 
-            assertEquals(6, new LectorCsvBeneficios(comercios, medios, emisores)
+            Set<String> suscripciones = new LectorCsvSuscripciones().leer(recurso("/suscripciones-ejemplo.csv"))
+                    .stream().map(Suscripcion::id).collect(Collectors.toSet());
+
+            assertEquals(7, new LectorCsvBeneficios(comercios, medios, emisores, suscripciones)
                     .leer(recurso("/beneficios-ejemplo.csv")).size());
         }
 
@@ -479,7 +517,7 @@ class LectorCsvBeneficiosTest {
 
             assertEquals(1, errores.size());
             assertTrue(errores.get(0).startsWith("línea 1: encabezado inesperado"));
-            assertTrue(errores.get(0).endsWith("(las últimas columnas, fuente,relevado,minimo, son opcionales)"),
+            assertTrue(errores.get(0).endsWith("(las últimas columnas, fuente,relevado,minimo,suscripcion, son opcionales)"),
                     errores.get(0));
         }
 

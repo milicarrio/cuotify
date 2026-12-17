@@ -3,6 +3,7 @@ package com.cuotify.aplicacion;
 import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Emisor;
 import com.cuotify.dominio.MedioDePago;
+import com.cuotify.dominio.Suscripcion;
 import java.util.List;
 
 /**
@@ -21,4 +22,6 @@ public interface Catalogos {
     List<MedioDePago> mediosDePago();
 
     List<Emisor> emisores();
+
+    List<Suscripcion> suscripciones();
 }

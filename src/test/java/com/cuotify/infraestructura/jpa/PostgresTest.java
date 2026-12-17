@@ -23,6 +23,7 @@ import com.cuotify.dominio.Emisor;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
 import com.cuotify.dominio.Relevamiento;
+import com.cuotify.dominio.Suscripcion;
 import com.cuotify.dominio.TipoMedioDePago;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -101,12 +102,13 @@ class PostgresTest {
         }
 
         @Test
-        @DisplayName("los catálogos completos, con los datos de V2 y V3")
+        @DisplayName("los catálogos completos, con los datos de V2, V3 y V6")
         void catalogosCompletos() {
             assertEquals(2, catalogos.comercios().size());
             assertEquals(4, catalogos.mediosDePago().size());
             assertTrue(catalogos.emisores().contains(new Emisor("galicia", "Banco Galicia")));
             assertEquals(3, catalogos.emisores().size());
+            assertEquals(List.of(new Suscripcion("plan-turbo", "Plan Turbo (Naranja X)")), catalogos.suscripciones());
         }
 
         @Test
@@ -190,6 +192,23 @@ class PostgresTest {
                 .andExpect(jsonPath("$.resultados[0].beneficio").value(nullValue()));
     }
 
+    @Test
+    @DisplayName("de punta a punta: suscripciones, igual que con los CSV")
+    void suscripcion() throws Exception {
+        // Los mismos valores que CuotifyApplicationTest. Los datos salen de la V6.
+        // Martes 15/12/2026 en Cordiez, $10.000, con Naranja X: el 25% pide el Plan Turbo.
+        // Sin él, Naranja X se queda con las 3 cuotas de "crédito Visa".
+        mvc.perform(get("/api/comparaciones?comercio=cordiez&monto=10000&medios=naranja-x&fecha=2026-12-15"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultados[0].beneficio.tipo").value("CUOTAS"));
+        mvc.perform(get("/api/comparaciones?comercio=cordiez&monto=10000&medios=naranja-x&fecha=2026-12-15"
+                        + "&suscripciones=plan-turbo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultados[0].beneficio.porcentaje").value(25))
+                .andExpect(jsonPath("$.resultados[0].beneficio.suscripcionRequerida").value("plan-turbo"))
+                .andExpect(jsonPath("$.resultados[0].ahorro").value(2500.00));
+    }
+
     @Nested
     @DisplayName("la base rechaza datos que el dominio rechazaría")
     class Restricciones {
@@ -204,6 +223,15 @@ class PostgresTest {
         void medioInexistente() {
             assertThrows(DataIntegrityViolationException.class, () -> insertarBeneficio(
                     "'DESCUENTO', 'carrefour', 'narnaja-x', 10, NULL, NULL, '2026-12-01', '2026-12-31'"));
+        }
+
+        @Test
+        @DisplayName("foreign key: una suscripción que no existe")
+        void suscripcionInexistente() {
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.sql(
+                    "INSERT INTO beneficio (tipo, comercio_id, medio_de_pago_id, cuotas, vigencia_desde, vigencia_hasta, "
+                            + "suscripcion_id) VALUES ('CUOTAS', 'carrefour', 'naranja-x', 6, '2026-12-01', '2026-12-31', "
+                            + "'plan-trubo')").update());
         }
 
         @Test

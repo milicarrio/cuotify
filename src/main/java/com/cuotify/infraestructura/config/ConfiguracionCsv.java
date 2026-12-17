@@ -1,14 +1,17 @@
 package com.cuotify.infraestructura.config;
 
+import com.cuotify.aplicacion.RepositorioDeSuscripciones;
 import com.cuotify.dominio.Comercio;
 import com.cuotify.dominio.Emisor;
 import com.cuotify.dominio.MedioDePago;
+import com.cuotify.dominio.Suscripcion;
 import com.cuotify.infraestructura.csv.ArchivoCsvInvalidoException;
 import com.cuotify.infraestructura.csv.CatalogosEnMemoria;
 import com.cuotify.infraestructura.csv.LectorCsvBeneficios;
 import com.cuotify.infraestructura.csv.LectorCsvComercios;
 import com.cuotify.infraestructura.csv.LectorCsvEmisores;
 import com.cuotify.infraestructura.csv.LectorCsvMediosDePago;
+import com.cuotify.infraestructura.csv.LectorCsvSuscripciones;
 import com.cuotify.infraestructura.csv.RepositorioDeBeneficiosEnMemoria;
 import com.cuotify.infraestructura.csv.RepositorioDeComerciosEnMemoria;
 import com.cuotify.infraestructura.csv.RepositorioDeMediosDePagoEnMemoria;
@@ -38,7 +41,7 @@ import org.springframework.core.io.Resource;
 class ConfiguracionCsv {
 
     /**
-     * Los tres catálogos, leídos una sola vez. Los emisores van primero porque
+     * Los catálogos, leídos una sola vez. Los emisores van primero porque
      * los medios de pago apuntan a ellos y se valida al leer.
      */
     @Bean
@@ -47,7 +50,8 @@ class ConfiguracionCsv {
         List<Emisor> emisores = leer(archivos.emisores(), reader -> new LectorCsvEmisores().leer(reader));
         List<Comercio> comercios = leer(archivos.comercios(), reader -> new LectorCsvComercios().leer(reader));
         List<MedioDePago> medios = leer(archivos.mediosDePago(), new LectorCsvMediosDePago(ids(emisores, Emisor::id))::leer);
-        return new CatalogosEnMemoria(comercios, medios, emisores);
+        List<Suscripcion> suscripciones = leer(archivos.suscripciones(), reader -> new LectorCsvSuscripciones().leer(reader));
+        return new CatalogosEnMemoria(comercios, medios, emisores, suscripciones);
     }
 
     @Bean
@@ -60,6 +64,14 @@ class ConfiguracionCsv {
         return new RepositorioDeMediosDePagoEnMemoria(catalogos.mediosDePago());
     }
 
+    /** Son pocas y solo se buscan por id: alcanza con recorrer la lista, sin clase aparte. */
+    @Bean
+    RepositorioDeSuscripciones repositorioDeSuscripciones(CatalogosEnMemoria catalogos) {
+        return id -> catalogos.suscripciones().stream()
+                .filter(suscripcion -> suscripcion.id().equals(id))
+                .findFirst();
+    }
+
     /** Los beneficios se cargan después de los catálogos, para validar a qué apuntan. */
     @Bean
     RepositorioDeBeneficiosEnMemoria repositorioDeBeneficios(PropiedadesCuotify propiedades,
@@ -67,7 +79,8 @@ class ConfiguracionCsv {
         var lector = new LectorCsvBeneficios(
                 ids(catalogos.comercios(), Comercio::id),
                 ids(catalogos.mediosDePago(), MedioDePago::id),
-                ids(catalogos.emisores(), Emisor::id));
+                ids(catalogos.emisores(), Emisor::id),
+                ids(catalogos.suscripciones(), Suscripcion::id));
         return new RepositorioDeBeneficiosEnMemoria(leer(propiedades.archivos().beneficios(), lector::leer));
     }
 

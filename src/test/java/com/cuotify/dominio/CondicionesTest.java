@@ -164,6 +164,72 @@ class CondicionesTest {
     }
 
     @Nested
+    @DisplayName("suscripción requerida")
+    class SuscripcionRequerida {
+
+        /** Condiciones de diciembre, todos los días, que piden el Plan Turbo. */
+        private static final Condiciones CON_PLAN_TURBO = new Condiciones("carrefour", Alcance.delMedio("naranja-x"),
+                null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), null, "plan-turbo");
+
+        @Test
+        @DisplayName("aplica si quien compra tiene la suscripción")
+        void aplicaConLaSuscripcion() {
+            assertTrue(CON_PLAN_TURBO.aplicaA(compraEl(MIERCOLES), NARANJA, Set.of("plan-turbo")));
+        }
+
+        @Test
+        @DisplayName("no aplica si quien compra no tiene ninguna suscripción")
+        void noAplicaSinSuscripciones() {
+            assertFalse(CON_PLAN_TURBO.aplicaA(compraEl(MIERCOLES), NARANJA, Set.of()));
+        }
+
+        @Test
+        @DisplayName("no aplica si quien compra tiene otras suscripciones, pero no esa")
+        void noAplicaConOtraSuscripcion() {
+            assertFalse(CON_PLAN_TURBO.aplicaA(compraEl(MIERCOLES), NARANJA, Set.of("meli-plus")));
+        }
+
+        @Test
+        @DisplayName("sin decir las suscripciones, se asume que no tiene ninguna")
+        void sinDecirLasSuscripciones() {
+            assertFalse(CON_PLAN_TURBO.aplicaA(compraEl(MIERCOLES), NARANJA));
+        }
+
+        @Test
+        @DisplayName("una promo que no pide suscripción aplica tenga o no suscripciones")
+        void sinRequisito() {
+            Condiciones sinRequisito = deDiciembre(null);
+
+            assertTrue(sinRequisito.aplicaA(compraEl(MIERCOLES), NARANJA, Set.of()));
+            assertTrue(sinRequisito.aplicaA(compraEl(MIERCOLES), NARANJA, Set.of("plan-turbo")));
+            assertEquals(null, sinRequisito.suscripcionRequerida());
+        }
+
+        @Test
+        @DisplayName("tener la suscripción no salta las otras condiciones")
+        void noSaltaLasOtrasCondiciones() {
+            LocalDate enero = LocalDate.of(2027, 1, 6);
+
+            assertFalse(CON_PLAN_TURBO.aplicaA(compraEl(enero), NARANJA, Set.of("plan-turbo")));
+        }
+
+        @Test
+        @DisplayName("rechaza una suscripción requerida en blanco")
+        void rechazaEnBlanco() {
+            var error = assertThrows(IllegalArgumentException.class, () -> new Condiciones("carrefour",
+                    Alcance.delMedio("naranja-x"), null, MIERCOLES, MIERCOLES, null, " "));
+            assertEquals("la suscripción requerida no puede estar en blanco: si no pide ninguna, va null",
+                    error.getMessage());
+        }
+
+        @Test
+        @DisplayName("rechaza un conjunto de suscripciones null")
+        void rechazaSuscripcionesNull() {
+            assertThrows(NullPointerException.class, () -> CON_PLAN_TURBO.aplicaA(compraEl(MIERCOLES), NARANJA, null));
+        }
+    }
+
+    @Nested
     @DisplayName("validaciones e inmutabilidad")
     class Validaciones {
 

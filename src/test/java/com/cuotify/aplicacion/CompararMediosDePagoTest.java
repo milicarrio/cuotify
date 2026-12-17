@@ -1,6 +1,7 @@
 package com.cuotify.aplicacion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,6 +15,7 @@ import com.cuotify.dominio.Condiciones;
 import com.cuotify.dominio.MedioDePago;
 import com.cuotify.dominio.Red;
 import com.cuotify.dominio.ResultadoComparacion;
+import com.cuotify.dominio.Suscripcion;
 import com.cuotify.dominio.TasaMensual;
 import com.cuotify.dominio.TipoMedioDePago;
 import java.math.BigDecimal;
@@ -39,6 +41,8 @@ class CompararMediosDePagoTest {
 
     private static final Map<String, Comercio> COMERCIOS = Map.of(CARREFOUR.id(), CARREFOUR);
     private static final Map<String, MedioDePago> MEDIOS = Map.of(NARANJA.id(), NARANJA, MERCADO_PAGO.id(), MERCADO_PAGO);
+    private static final Map<String, Suscripcion> SUSCRIPCIONES =
+            Map.of("plan-turbo", new Suscripcion("plan-turbo", "Plan Turbo (Naranja X)"));
 
     /** Miércoles 9 de diciembre de 2026, el "hoy" de estos tests. */
     private static final LocalDate HOY = LocalDate.of(2026, 12, 9);
@@ -62,6 +66,7 @@ class CompararMediosDePagoTest {
                 comercioId -> beneficios.stream()
                         .filter(b -> b.condiciones().comercioId().equals(comercioId))
                         .toList(),
+                id -> Optional.ofNullable(SUSCRIPCIONES.get(id)),
                 TasaMensual.dePorcentaje("4"),
                 RELOJ);
     }
@@ -160,6 +165,41 @@ class CompararMediosDePagoTest {
     }
 
     @Nested
+    @DisplayName("suscripciones")
+    class Suscripciones {
+
+        /** 25% de Naranja X todo diciembre, solo con el Plan Turbo. */
+        private final Beneficio conPlanTurbo = new BeneficioDescuento(new Condiciones("carrefour",
+                Alcance.delMedio("naranja-x"), null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31),
+                null, "plan-turbo"), new BigDecimal("25"), null);
+
+        private ResultadoComparacion naranjaCon(List<String> suscripciones) {
+            return casoDeUso(List.of(conPlanTurbo)).ejecutar(new ConsultaDeComparacion(
+                    "carrefour", SESENTA_MIL, List.of("naranja-x"), null, null, suscripciones))
+                    .resultados().get(0);
+        }
+
+        @Test
+        @DisplayName("con la suscripción declarada, la promo que la pide aplica")
+        void conLaSuscripcion() {
+            assertEquals(new BigDecimal("15000.00"), naranjaCon(List.of("plan-turbo")).ahorro());
+        }
+
+        @Test
+        @DisplayName("sin suscripciones, o sin decir nada, la promo no aplica")
+        void sinLaSuscripcion() {
+            assertFalse(naranjaCon(List.of()).tieneBeneficio());
+            assertFalse(naranjaCon(null).tieneBeneficio());
+        }
+
+        @Test
+        @DisplayName("una suscripción repetida cuenta una vez")
+        void repetida() {
+            assertEquals(new BigDecimal("15000.00"), naranjaCon(List.of("plan-turbo", "plan-turbo")).ahorro());
+        }
+    }
+
+    @Nested
     @DisplayName("consultas inválidas")
     class ConsultasInvalidas {
 
@@ -176,6 +216,20 @@ class CompararMediosDePagoTest {
                     "comercio \"jumbo\" desconocido",
                     "medio de pago \"uala\" desconocido",
                     "medio de pago \"brubank\" desconocido"), excepcion.errores());
+        }
+
+        @Test
+        @DisplayName("una suscripción desconocida es un error, junto con los demás, y no se ignora")
+        void suscripcionDesconocida() {
+            ConsultaDeComparacion conErrores = new ConsultaDeComparacion(
+                    "carrefour", SESENTA_MIL, List.of("uala"), null, null, List.of("plan-trubo", "plan-turbo"));
+
+            var excepcion = assertThrows(ConsultaInvalidaException.class,
+                    () -> casoDeUso(List.of()).ejecutar(conErrores));
+
+            assertEquals(List.of(
+                    "medio de pago \"uala\" desconocido",
+                    "suscripción \"plan-trubo\" desconocida"), excepcion.errores());
         }
 
         @Test

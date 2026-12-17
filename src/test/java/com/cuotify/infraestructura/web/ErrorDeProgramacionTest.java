@@ -39,6 +39,7 @@ class ErrorDeProgramacionTest {
                     },
                     id -> Optional.empty(),
                     comercioId -> List.of(),
+                    id -> Optional.empty(),
                     TasaMensual.dePorcentaje("4"),
                     Clock.systemDefaultZone());
         }

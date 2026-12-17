@@ -1,5 +1,7 @@
 package com.cuotify.dominio;
 
+import java.util.Set;
+
 /**
  * Un beneficio de un medio de pago en un comercio.
  *
@@ -19,5 +21,10 @@ public sealed interface Beneficio permits BeneficioDescuento, BeneficioCuotas {
     /** Indica si este beneficio se puede usar en la compra dada con el medio de pago dado. */
     default boolean aplicaA(Compra compra, MedioDePago medioDePago) {
         return condiciones().aplicaA(compra, medioDePago);
+    }
+
+    /** Como el anterior, para alguien con las suscripciones dadas. */
+    default boolean aplicaA(Compra compra, MedioDePago medioDePago, Set<String> suscripciones) {
+        return condiciones().aplicaA(compra, medioDePago, suscripciones);
     }
 }

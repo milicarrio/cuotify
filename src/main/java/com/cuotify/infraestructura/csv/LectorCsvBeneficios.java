@@ -35,9 +35,9 @@ import java.util.Set;
  * Lee beneficios desde un CSV con este formato:
  *
  * <pre>
- * tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado,minimo
- * DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026,https://ejemplo.com/promos,28/11/2026,20000
- * CUOTAS,carrefour,,galicia,VISA,TARJETA_CREDITO,,,6,,01/12/2026,31/12/2026,,,
+ * tipo,comercio_id,medio_de_pago_id,emisor_id,red,tipo_medio,porcentaje,tope,cuotas,dias,desde,hasta,fuente,relevado,minimo,suscripcion
+ * DESCUENTO,carrefour,naranja-x,,,,30,6000,,MIE|VIE,01/12/2026,31/12/2026,https://ejemplo.com/promos,28/11/2026,20000,
+ * CUOTAS,carrefour,,galicia,VISA,TARJETA_CREDITO,,,6,,01/12/2026,31/12/2026,,,,plan-turbo
  * </pre>
  *
  * <ul>
@@ -52,9 +52,12 @@ import java.util.Set;
  *       chequeó el dato) son opcionales ({@link Relevamiento}).</li>
  *   <li>{@code minimo}: monto mínimo de la compra para que aplique, inclusive;
  *       vacío si no tiene.</li>
- *   <li>Las columnas {@code fuente}, {@code relevado} y {@code minimo} también
- *       son opcionales en el encabezado, en ese orden: un archivo que termina en
- *       {@code hasta} o en {@code relevado} carga igual.</li>
+ *   <li>{@code suscripcion}: id de la suscripción que hay que tener para que
+ *       aplique (por ejemplo, un plan pago del emisor); vacío si no pide ninguna.</li>
+ *   <li>Las columnas {@code fuente}, {@code relevado}, {@code minimo} y
+ *       {@code suscripcion} también son opcionales en el encabezado, en ese orden:
+ *       un archivo que termina en {@code hasta}, {@code relevado} o {@code minimo}
+ *       carga igual.</li>
  *   <li>Fechas en dd/mm/aaaa, con dos dígitos para día y mes.</li>
  *   <li>Decimales con punto.</li>
  * </ul>
@@ -73,7 +76,7 @@ public final class LectorCsvBeneficios {
      * Al final, y opcionales: los archivos anteriores a estas columnas siguen
      * cargando. Una columna nueva se agrega siempre al final de esta lista.
      */
-    static final String COLUMNAS_OPCIONALES = "fuente,relevado,minimo";
+    static final String COLUMNAS_OPCIONALES = "fuente,relevado,minimo,suscripcion";
 
     /**
      * Dos reglas distintas, de dos lugares distintos:
@@ -96,22 +99,25 @@ public final class LectorCsvBeneficios {
             "SAB", DayOfWeek.SATURDAY,
             "DOM", DayOfWeek.SUNDAY);
 
-    /** Ids válidos de comercios, medios de pago y emisores, o null si no se verifican. */
+    /** Ids válidos de los catálogos, o null si no se verifican. */
     private final Set<String> comerciosConocidos;
     private final Set<String> mediosConocidos;
     private final Set<String> emisoresConocidos;
+    private final Set<String> suscripcionesConocidas;
 
     /**
-     * Lector que verifica que cada beneficio apunte a comercios, medios de pago y
-     * emisores que existen en los catálogos. Es el equivalente de una foreign key:
+     * Lector que verifica que cada beneficio apunte a comercios, medios de pago,
+     * emisores y suscripciones que existen en los catálogos. Es el equivalente de una foreign key:
      * sin esto, un id mal escrito ("narnaja-x") cargaría una promo que no se
      * aplicaría nunca, sin que nadie se entere.
      */
     public LectorCsvBeneficios(Set<String> comerciosConocidos, Set<String> mediosConocidos,
-                               Set<String> emisoresConocidos) {
+                               Set<String> emisoresConocidos, Set<String> suscripcionesConocidas) {
         this.comerciosConocidos = Set.copyOf(Objects.requireNonNull(comerciosConocidos, "los comercios no pueden ser null"));
         this.mediosConocidos = Set.copyOf(Objects.requireNonNull(mediosConocidos, "los medios no pueden ser null"));
         this.emisoresConocidos = Set.copyOf(Objects.requireNonNull(emisoresConocidos, "los emisores no pueden ser null"));
+        this.suscripcionesConocidas = Set.copyOf(
+                Objects.requireNonNull(suscripcionesConocidas, "las suscripciones no pueden ser null"));
     }
 
     /** Lector que solo verifica el formato, sin mirar los catálogos. */
@@ -119,6 +125,7 @@ public final class LectorCsvBeneficios {
         this.comerciosConocidos = null;
         this.mediosConocidos = null;
         this.emisoresConocidos = null;
+        this.suscripcionesConocidas = null;
     }
 
     /** Lee un archivo CSV en UTF-8. */
@@ -152,7 +159,9 @@ public final class LectorCsvBeneficios {
                 dias(campos[9]),
                 fecha("desde", campos[10]),
                 fecha("hasta", campos[11]),
-                campos[14].isEmpty() ? null : decimal("minimo", campos[14]));
+                campos[14].isEmpty() ? null : decimal("minimo", campos[14]),
+                campos[15].isEmpty() ? null
+                        : conocido(campos[15], suscripcionesConocidas, "suscripción", "suscripciones"));
         Relevamiento relevamiento = new Relevamiento(
                 campos[12].isEmpty() ? null : campos[12],
                 campos[13].isEmpty() ? null : fecha("relevado", campos[13]));
