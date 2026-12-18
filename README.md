@@ -2,10 +2,26 @@
 
 [![CI](https://github.com/milicarrio/cuotify/actions/workflows/ci.yml/badge.svg)](https://github.com/milicarrio/cuotify/actions/workflows/ci.yml)
 
+**[Demo online](https://cuotify-haer.onrender.com/)** · está en el plan gratis de
+Render: si estuvo un rato sin visitas, la primera carga tarda unos 30 segundos en
+despertar.
+
 Comparador de beneficios de tarjetas y billeteras virtuales para Córdoba, Argentina.
 
 Responde una pregunta concreta: **dada una compra en un comercio, ¿con cuál de mis
 medios de pago me conviene pagar?**
+
+## English summary
+
+Cuotify answers one question for shoppers in Córdoba, Argentina: given a purchase
+at a store, which of my cards or digital wallets should I pay with? It compares
+percentage discounts with interest-free installments by bringing installments to
+present value at a configurable monthly rate, so every option is ranked in today's pesos.
+Built with **Java 21, Spring Boot, PostgreSQL, Flyway, Docker, GitHub Actions and Render**.
+Key decisions: the domain and use cases are plain Java, with layer rules enforced by
+ArchUnit on every build; money is `BigDecimal`; benefits are a sealed interface, so the
+compiler checks every `switch` over them; and data comes from CSV or PostgreSQL behind
+the same interfaces, validated at startup, so a bad promotion fails CI before it ships.
 
 ## Probalo online
 
@@ -19,12 +35,14 @@ visitas: **la primera carga puede tardar unos 30 segundos** mientras arranca.
 Las siguientes son inmediatas.
 
 Muestra **promociones reales** de supermercados de Córdoba, relevadas a mano en
-diciembre de 2026 desde las apps de Mercado Pago y Naranja X. Cada una dice de
-dónde salió y cuándo se chequeó, pero las promos cambian seguido: verificalas
-antes de pagar. Las condiciones que el modelo todavía no cubre (pagar con QR,
-compra mínima, productos seleccionados) están anotadas en
+diciembre de 2026 desde las apps de Mercado Pago, Naranja X y Personal Pay. Cada
+una dice de dónde salió y cuándo se chequeó, pero las promos cambian seguido:
+verificalas antes de pagar. La compra mínima y las promos que piden una
+suscripción (como el Plan Turbo de Naranja X) se tienen en cuenta. Las
+condiciones que el modelo todavía no cubre (pagar con QR, usar la promo una vez
+por semana) están anotadas en
 [`beneficios-cordoba.csv`](src/main/resources/beneficios-cordoba.csv), y la promo
-que con eso daría un resultado engañoso no se carga.
+solo en productos seleccionados no se carga, porque daría un resultado engañoso.
 
 ## El problema
 
@@ -428,7 +446,6 @@ arrancar, una promo mal cargada rompe el build antes de llegar a producción.
 - [x] Página de prueba que consume la API
 - [x] Desplegada en Render, con despliegue continuo después del CI
 - [x] Promos con compra mínima y promos que piden una suscripción
-- [ ] PostgreSQL también en producción
 
 Fuera de alcance por ahora: promociones combinadas (por ejemplo, descuento más
 cuotas) y descuentos solo en productos seleccionados.
